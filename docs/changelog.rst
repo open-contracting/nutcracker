@@ -1,7 +1,7 @@
 Changelog
 =========
 
-0.0.1 (Unreleased)
+0.0.1 (2026-11-29)
 ------------------
 
 First release, with the per-file conversion of ``evals/scripts/build_corpus.py`` in the oecd-poland repository. Its output is the same, except:
