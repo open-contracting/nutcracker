@@ -34,7 +34,12 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
 html_theme = "furo"
-html_static_path = []
+html_static_path = ["_static"]
+# Thomas Alfred Coward, "The Birds of the British Isles and Their Eggs. First Series, Comprising Families Corvidae
+# to Sulidae" (London: F. Warne, 1919). Digitized by the Biodiversity Heritage Library
+# (https://doi.org/10.5962/bhl.title.7883), courtesy of American Museum of Natural History Library. Public domain.
+# https://flic.kr/p/dAeX6v
+html_logo = "_static/logo.jpg"
 
 # -- Extension configuration -------------------------------------------------
 
