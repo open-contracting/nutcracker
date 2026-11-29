@@ -6,6 +6,7 @@ import importlib.metadata
 import json
 import os
 import platform
+import re
 import shutil
 import tempfile
 import xml.etree.ElementTree as ET
@@ -258,10 +259,15 @@ class Converter:
                 try:
                     pages, flags = self._convert_file(item, tmp)
                 except Exception as e:  # noqa: BLE001 # one bad file mustn't stop the others
-                    state["errors"].append(f"{member or name}: {type(e).__name__}: {e}"[:300])
+                    display = member or path.name
+                    message = str(e).replace(str(item), display)
+                    state["errors"].append(f"{display}: {type(e).__name__}: {message}"[:300])
                     continue
                 results.append({"member": member, "pages": pages, "flags": flags})
-        return {"items": results, "errors": state["errors"], "skipped": state["skipped"]}
+        # Error messages mustn't vary between runs, so temporary paths are removed.
+        temporary = re.compile(re.escape(str(tmp)) + r"[^\s'\"]*")
+        errors = [temporary.sub("[temporary file]", error) for error in state["errors"]]
+        return {"items": results, "errors": errors, "skipped": state["skipped"]}
 
     def _convert_file(self, path, tmp):
         suffix = sniff(path) or path.suffix.lower()

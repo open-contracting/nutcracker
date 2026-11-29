@@ -1,4 +1,5 @@
 import json
+import zipfile
 
 import openpyxl
 import pymupdf
@@ -120,6 +121,25 @@ def test_error(tmp_path):
 
     assert data["items"] == []
     assert data["errors"] == ["a.xml: ParseError: no element found: line 1, column 3"]
+
+
+def test_error_name_on_disk(tmp_path):
+    path = tmp_path / "001__a.pdf"
+    path.write_bytes(b"")
+
+    data = Converter().convert(path, names={path: "a.pdf"})
+
+    assert data["errors"] == ["001__a.pdf: EmptyFileError: Cannot open empty file: filename='001__a.pdf'."]
+
+
+def test_error_without_temporary_path(tmp_path):
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("dir/empty.pdf", b"")
+
+    data = Converter(tmp_dir=tmp_path / "tmp").convert(path)
+
+    assert data["errors"] == ["dir/empty.pdf: EmptyFileError: Cannot open empty file: filename='dir/empty.pdf'."]
 
 
 def test_pdf(tmp_path):
