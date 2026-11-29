@@ -1,0 +1,57 @@
+"""Helpers, and the formats that this package converts."""
+
+import hashlib
+import re
+import shutil
+import subprocess
+
+from nutcracker.exceptions import ConversionError
+
+ARCHIVES = {".zip", ".7z", ".rar", ".001"}
+#: Images are OCR'd like pages without a text layer.
+IMAGES = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"}
+#: The suffixes of the files that :meth:`nutcracker.Converter.convert` converts, other than archives.
+CONVERTIBLE = {".pdf", ".docx", ".docm", ".doc", ".rtf", ".odt", ".xlsx", ".xlsm", ".xls", ".ods", ".html", ".htm"}
+CONVERTIBLE |= {".xml", ".txt", ".pptx"} | IMAGES
+
+WORD_RE = re.compile(r"[^\W\d_]{3,}")
+
+
+def run(args, timeout=600, **kwargs):
+    """Run a command and return its result, or raise :class:`~nutcracker.exceptions.ConversionError` if missing."""
+    try:
+        return subprocess.run(  # noqa: S603 # converters called in this package
+            args, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL, check=False, **kwargs
+        )
+    except FileNotFoundError as e:
+        raise ConversionError(f"{args[0]} is not installed") from e
+
+
+def which(*commands):
+    """Return the first of the commands that is installed, or ``None``."""
+    return next((command for command in commands if shutil.which(command)), None)
+
+
+def words(text):
+    """Return the number of words of three or more letters."""
+    return len(WORD_RE.findall(text))
+
+
+def file_digest(path):
+    """Return a file's SHA-256 as a hexadecimal string."""
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def link(source, destination):
+    """Make ``destination`` a symbolic link to ``source``, or a hard link or copy if symbolic links are disallowed."""
+    try:
+        destination.symlink_to(source.absolute())
+    except OSError:
+        try:
+            destination.hardlink_to(source)
+        except OSError:
+            shutil.copyfile(source, destination)

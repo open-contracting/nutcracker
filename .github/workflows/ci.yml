@@ -17,7 +17,20 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install .[test]
+      - if: runner.os == 'Linux'
+        name: Install converters
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar
+      - if: runner.os == 'macOS'
+        name: Install converters
+        run: |
+          brew install pandoc sevenzip tesseract unar
+          curl -sSfL -o "$(brew --prefix)/share/tessdata/pol.traineddata" https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/pol.traineddata
+      # Tesseract's Windows installer lacks the Polish model, and The Unarchiver has no Windows command.
+      - if: runner.os == 'Windows'
+        run: choco install --no-progress 7zip pandoc
+      - run: pip install .[pdf,test]
       - run: coverage run --source=nutcracker -m pytest -W error
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:

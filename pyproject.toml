@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nutcracker"
+name = "opencontracting-nutcracker"
 version = "0.0.1"
 authors = [{name = "Open Contracting Partnership", email = "data@open-contracting.org"}]
 description = "Convert tender documents, including archives and scans, to text"
@@ -20,13 +20,23 @@ classifiers = [
     "Programming Language :: Python :: Implementation :: CPython",
 ]
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "click",
+    "openpyxl",
+    "xlrd",
+]
 
 [project.optional-dependencies]
+pdf = [
+    "pymupdf",
+]
 test = [
     "coverage",
     "pytest",
 ]
+
+[project.scripts]
+nutcracker = "nutcracker.__main__:main"
 
 [tool.setuptools.packages.find]
 exclude = [
@@ -41,6 +51,9 @@ line-length = 119
 select = ["ALL"]
 ignore = [
     "ANN", "C901", "COM812", "CPY001", "D203", "D212", "D415", "EM", "ISC001", "PLR091", "Q000",
+    "D107",  # parameters are documented in the class docstring
+    "PLR2004",  # thresholds of heuristics
+    "TRY003",  # errors
 ]
 
 [tool.ruff.lint.flake8-builtins]
@@ -51,6 +64,7 @@ ignore-variadic-names = true
 
 [tool.ruff.lint.per-file-ignores]
 "docs/conf.py" = ["D100", "INP001"]
+"nutcracker/{archive,pdf,util,word}.py" = ["D103"]  # internal modules
 "tests/*" = [
     "ARG001", "D", "FBT003", "INP001", "PLR2004", "S", "TRY003",
 ]

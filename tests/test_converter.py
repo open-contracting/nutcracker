@@ -1,0 +1,262 @@
+import json
+
+import openpyxl
+import pymupdf
+import pytest
+
+from nutcracker import Converter, render, sheet_text, sniff
+from tests import requires_ocr
+
+# The base-14 fonts lack Polish letters.
+TEXT = "Zamawiajacy wymaga zlozenia oferty w terminie okreslonym w specyfikacji warunkow zamowienia."
+
+
+def text_pdf(path, *texts):
+    with pymupdf.open() as doc:
+        for text in texts:
+            page = doc.new_page()
+            page.insert_text((72, 72), text, fontname="helv")
+        doc.save(path)
+
+
+def scanned_pdf(path, rotate=0):
+    """Write a PDF whose only page is an image of text."""
+    with pymupdf.open() as source:
+        page = source.new_page()
+        page.insert_textbox(pymupdf.Rect(72, 72, 540, 400), TEXT, fontsize=16, fontfile=None, fontname="helv")
+        pixmap = page.get_pixmap(dpi=200)
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_image(page.rect, pixmap=pixmap, rotate=rotate)
+        doc.save(path)
+
+
+@pytest.mark.parametrize(
+    ("pages", "flags", "header", "expected"),
+    [
+        (["Text\n"], [""], "# Title", "# Title\nText\n"),
+        (["One", "Two"], ["", "ocr"], "# Title", "# Title\n\n[page 1]\nOne\n\n[page 2: ocr]\nTwo\n"),
+        ([""], ["no text"], None, "\n[page 1: no text]\n\n"),
+    ],
+)
+def test_render(pages, flags, header, expected):
+    assert render(pages, flags, header) == expected
+
+
+def test_sheet_text():
+    rows = [("a", 1), (None, None), ("b", 2), ("b", 2), ("b", 2), ("c", None)]
+
+    assert sheet_text("S", rows) == "## Sheet: S\na\t1\nb\t2\n[previous row repeated 2 times]\nc"
+
+
+def test_sheet_text_truncated(monkeypatch):
+    monkeypatch.setattr("nutcracker.MAX_SHEET_ROWS", 2)
+
+    assert sheet_text("S", [(i,) for i in range(5)]) == "## Sheet: S\n0\n1\n[truncated after 2 of 5 rows]"
+
+
+@pytest.mark.parametrize(
+    ("content", "name", "expected"),
+    [
+        (b"%PDF-1.7", "a.doc", ".pdf"),
+        (b"PK\x03\x04", "a.xlsx", None),
+        (b"\xd0\xcf\x11\xe0\xa1\xb1", "a.rtf", ".doc"),
+        (b"\xd0\xcf\x11\xe0\xa1\xb1", "a.xls", None),
+        (b"{\\rtf1", "a.doc", ".rtf"),
+        (b"text", "a.txt", None),
+    ],
+)
+def test_sniff(tmp_path, content, name, expected):
+    path = tmp_path / name
+    path.write_bytes(content)
+
+    assert sniff(path) == expected
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("Zażółć".encode(), "Zażółć"),
+        ("Zażółć".encode("cp1250"), "Zażółć"),
+        (b"\x81\x83", "\x81\x83"),
+    ],
+)
+def test_txt(tmp_path, content, expected):
+    path = tmp_path / "a.txt"
+    path.write_bytes(content)
+
+    assert Converter().convert(path)["items"][0]["pages"] == [expected]
+
+
+def test_xml(tmp_path):
+    path = tmp_path / "a.xml"
+    path.write_text("<a> One <b>Two</b>\n<c/> Three </a>")
+
+    assert Converter().convert(path)["items"][0]["pages"] == ["One Two Three"]
+
+
+def test_xlsx(tmp_path):
+    path = tmp_path / "a.xlsx"
+    wb = openpyxl.Workbook()
+    wb.active.title = "First"
+    wb.active.append(["Pozycja", 10])
+    wb.create_sheet("Second").append(["x"])
+    wb.save(path)
+
+    data = Converter().convert(path)
+
+    assert data["items"][0] == {
+        "member": None,
+        "pages": ["## Sheet: First\nPozycja\t10", "## Sheet: Second\nx"],
+        "flags": ["", ""],
+    }
+
+
+def test_error(tmp_path):
+    path = tmp_path / "a.xml"
+    path.write_text("<a>")
+
+    data = Converter().convert(path)
+
+    assert data["items"] == []
+    assert data["errors"] == ["a.xml: ParseError: no element found: line 1, column 3"]
+
+
+def test_pdf(tmp_path):
+    path = tmp_path / "a.pdf"
+    text_pdf(path, TEXT, "")
+
+    data = Converter(ocr=False).convert(path)
+
+    assert data["items"][0]["pages"] == [f"{TEXT}\n", ""]
+    assert data["items"][0]["flags"] == ["", "no text"]
+
+
+def test_pdf_drawing(tmp_path):
+    path = tmp_path / "a.pdf"
+    with pymupdf.open() as doc:
+        doc.new_page(width=2000, height=1400)
+        doc.save(path)
+
+    data = Converter().convert(path)
+
+    assert data["items"][0]["flags"] == ["drawing"]
+
+
+def test_pdf_struck(tmp_path):
+    path = tmp_path / "a.pdf"
+    before = "Wykonawca dostarczy "
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), f"{before}removed wymagane dokumenty.", fontname="helv", fontsize=12)
+        # A strike through the middle of "removed", and an underline below "Wykonawca".
+        x0 = 72 + pymupdf.get_text_length(before, fontname="helv", fontsize=12)
+        x1 = x0 + pymupdf.get_text_length("removed", fontname="helv", fontsize=12)
+        page.draw_line((x0, 68), (x1, 68))
+        page.draw_line((72, 74), (130, 74))
+        doc.save(path)
+
+    data = Converter().convert(path)
+
+    assert data["items"][0]["pages"] == [f"{before}[skreślono: removed] wymagane dokumenty.\n"]
+
+
+def test_pdf_without_pymupdf(tmp_path, monkeypatch):
+    monkeypatch.setattr("nutcracker.pdf", None)
+    path = tmp_path / "a.pdf"
+    text_pdf(path, TEXT)
+
+    data = Converter().convert(path)
+
+    assert data["errors"] == [
+        (
+            "a.pdf: ConversionError: PyMuPDF is needed to convert PDFs and images: "
+            "pip install opencontracting-nutcracker[pdf]"
+        )
+    ]
+
+
+@requires_ocr
+@pytest.mark.parametrize("rotate", [0, 90])
+def test_ocr(tmp_path, rotate):
+    path = tmp_path / "scan.pdf"
+    scanned_pdf(path, rotate)
+
+    data = Converter(ocr_dir=tmp_path / "ocr").convert(path)
+
+    assert data["items"][0]["flags"] == ["ocr"]
+    assert "specyfikacji" in data["items"][0]["pages"][0]
+
+
+@requires_ocr
+def test_ocr_image(tmp_path):
+    pdf = tmp_path / "scan.pdf"
+    scanned_pdf(pdf)
+    path = tmp_path / "scan.png"
+    with pymupdf.open(pdf) as doc:
+        doc[0].get_pixmap(dpi=100).save(path)
+
+    data = Converter().convert(path)
+
+    assert data["items"][0]["flags"] == ["ocr"]
+    assert "specyfikacji" in data["items"][0]["pages"][0]
+
+
+def test_image_without_ocr(tmp_path):
+    path = tmp_path / "blank.png"
+    pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 10, 10), 0).save(path)
+
+    data = Converter(ocr=False).convert(path)
+
+    assert data["items"][0] == {"member": None, "pages": [""], "flags": ["no text"]}
+
+
+@requires_ocr
+def test_ocr_store_and_queue(tmp_path):
+    path = tmp_path / "scan.pdf"
+    scanned_pdf(path)
+    converter = Converter(ocr_dir=tmp_path / "ocr", ocr_queue_dir=tmp_path / "queue", cache_dir=tmp_path / "cache")
+
+    deferred = converter.convert(path)
+
+    assert deferred["items"][0]["flags"] == ["no text"]
+    [(queued, indexes)] = converter.ocr_queue
+    assert queued.parent == tmp_path / "queue"
+    assert indexes == [0]
+
+    converter.save_ocr(queued.stem, converter.ocr_pages(queued, indexes))
+    converter.ocr_queue_dir = None
+    data = converter.convert(path)
+
+    assert data["items"][0]["flags"] == ["ocr"]
+    [folder] = (tmp_path / "ocr").iterdir()
+    assert json.loads((folder / "tools.json").read_text())["tesseract"][0].startswith("tesseract ")
+    assert list((tmp_path / "cache" / "conversion").rglob("*.json"))
+
+
+def test_cache(tmp_path, monkeypatch):
+    path = tmp_path / "a.txt"
+    path.write_text("Text")
+    converter = Converter(cache_dir=tmp_path / "cache")
+
+    data = converter.convert(path)
+    monkeypatch.setattr(converter, "_convert", None)
+
+    assert converter.convert(path) == data
+    with pytest.raises(TypeError):  # a cache miss calls _convert
+        converter.convert(path, digests={path: "0" * 64})
+
+
+def test_cache_by_name(tmp_path, monkeypatch):
+    first = tmp_path / "001__a.txt"
+    second = tmp_path / "002__a.txt"
+    first.write_text("Text")
+    second.write_text("Text")
+    converter = Converter(cache_dir=tmp_path / "cache")
+
+    data = converter.convert(first, names={first: "a.txt"})
+    monkeypatch.setattr(converter, "_convert", None)
+
+    assert converter.convert(second, names={second: "a.txt"}) == data
+    with pytest.raises(TypeError):
+        converter.convert(second)
