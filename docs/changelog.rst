@@ -1,7 +1,7 @@
 Changelog
 =========
 
-0.0.2 (Unreleased)
+0.0.2 (2026-11-29)
 ------------------
 
 -  Members of 7z and RAR archives that are symbolic links, or under linked folders, are reported as errors, instead of converted. A link could bring a local file's text into the output.
