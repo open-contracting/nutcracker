@@ -3,6 +3,8 @@ Nutcracker |release|
 
 .. include:: ../README.rst
 
+The spotted nutcracker opens hard shells, stores thousands of seeds and remembers where every one is, even under snow. The library does the same: it opens PDFs, scans and nested archives, and caches what it extracts, keyed so that it finds it again.
+
 Installation
 ------------
 
