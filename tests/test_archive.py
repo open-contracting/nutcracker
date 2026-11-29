@@ -1,11 +1,12 @@
 import io
 import subprocess
+import sys
 import zipfile
 
 import pytest
 
 from nutcracker import Converter
-from nutcracker.archive import member_title, seven_zip, zip_listing
+from nutcracker.archive import member_title, safe_member, seven_zip, zip_listing
 from tests import requires_7zip
 
 
@@ -120,3 +121,56 @@ def test_split_7z(tmp_path):
     assert data["errors"] == []
     assert data["skipped"] == ["skip.dwg"]
     assert data["items"] == [{"member": "doc.txt", "pages": ["x" * 20000], "flags": [""]}]
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("dir/a.pdf", True),
+        ("/etc/passwd", False),
+        ("dir/../../a.pdf", False),
+        ("..\\a.pdf", False),
+        ("C:/a.pdf", False),
+        ("C:a.pdf", False),
+        ("a\nb.pdf", False),
+    ],
+)
+def test_safe_member(name, expected):
+    assert safe_member(name) is expected
+
+
+def seven_zip_with_link(tmp_path, target):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "real.txt").write_text("real text")
+    (source / "link.txt").symlink_to(target)
+    path = tmp_path / "a.7z"
+    subprocess.run(
+        [seven_zip(), "a", "-snl", str(path), "real.txt", "link.txt"], cwd=source, capture_output=True, check=True
+    )
+    return path
+
+
+@requires_7zip
+@pytest.mark.skipif(sys.platform == "win32", reason="creating symbolic links needs privileges on Windows")
+def test_symbolic_link(tmp_path):
+    path = seven_zip_with_link(tmp_path, "real.txt")
+
+    data = Converter(tmp_dir=tmp_path / "tmp").convert(path)
+
+    assert data["items"] == [{"member": "real.txt", "pages": ["real text"], "flags": [""]}]
+    assert data["errors"] == ["link.txt: symbolic link"]
+
+
+@requires_7zip
+@pytest.mark.skipif(sys.platform == "win32", reason="creating symbolic links needs privileges on Windows")
+def test_symbolic_link_outside(tmp_path):
+    local = tmp_path / "local.txt"
+    local.write_text("local text")
+    # 7-Zip refuses to extract this link, but The Unarchiver, its fallback, doesn't.
+    path = seven_zip_with_link(tmp_path, "../" * 40 + str(local).lstrip("/"))
+
+    data = Converter(tmp_dir=tmp_path / "tmp").convert(path)
+
+    assert {"member": "real.txt", "pages": ["real text"], "flags": [""]} in data["items"]
+    assert not any("local text" in page for item in data["items"] for page in item["pages"])

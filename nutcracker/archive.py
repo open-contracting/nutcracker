@@ -1,5 +1,6 @@
 """Extract the members of archives, including split and nested archives, and repair their names."""
 
+import re
 import shutil
 import tempfile
 import zipfile
@@ -21,8 +22,14 @@ def seven_zip():
 
 
 def safe_member(name):
+    """Return whether a member's name is relative, without ``..``, drive letters or control characters."""
     p = PurePosixPath(name.replace("\\", "/"))
-    return not p.is_absolute() and ".." not in p.parts
+    return (
+        not p.is_absolute()
+        and ".." not in p.parts
+        and not re.match(r"[A-Za-z]:", name)
+        and not any(ord(c) < 32 or ord(c) == 127 for c in name)
+    )
 
 
 def zip_name(info):
@@ -144,8 +151,13 @@ def extract_members(entry, out, state, prefix, split):
         if unar:
             state["errors"].append(f"{prefix or entry.name}: 7zz exit {result.returncode}, {unar}")
     pairs = []
+    root = target.resolve()
     for n, (name, raw) in enumerate(wanted):
         extracted = target / raw
+        # A link, or a member under a linked folder, can reach a file outside the archive.
+        if extracted.is_symlink() or not extracted.resolve().is_relative_to(root):
+            state["errors"].append(f"{prefix}{name}: symbolic link")
+            continue
         if extracted.is_file():
             path = out / f"{n}{PurePosixPath(name).suffix.lower()}"
             extracted.rename(path)
