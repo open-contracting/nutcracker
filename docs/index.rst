@@ -88,6 +88,28 @@ Text
 
 A file whose content doesn't match its extension (like a PDF named .doc) is converted according to its content.
 
+Output
+~~~~~~
+
+:meth:`~nutcracker.Converter.convert` returns each file's text by page (by sheet, for a spreadsheet), with a flag for each page. :func:`~nutcracker.render` joins the pages into one text. Markers are written into the text, so that its reader, whether a person or a language model, can tell OCR'd, missing, deleted and omitted text from the rest:
+
+``[page N]``
+  Before each page, if the file has more than one.
+``[page N: ocr]``
+  Before a page whose text is from OCR, which can misread characters.
+``[page N: no text]``
+  Before a page without text, like a blank page or a scan that wasn't OCR'd.
+``[page N: drawing]``
+  Before a page larger than A3 without text, like a technical drawing.
+``[skreślono: …]``
+  Around struck-through text: deleted, but still visible. *Skreślono* is Polish for "struck out".
+``## Sheet: NAME``
+  Before each sheet of a spreadsheet.
+``[previous row repeated N times]``
+  After a row that is repeated, instead of its repetitions.
+``[truncated after N of M rows]``
+  At the end of a sheet with more than 5,000 rows (after collapsing repeated rows).
+
 Caching
 ~~~~~~~
 
