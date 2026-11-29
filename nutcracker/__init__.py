@@ -170,6 +170,11 @@ def tools(ocr):
     }
 
 
+def spellings(path):
+    """Return the ways a path can appear in an error message: as is, and with backslashes escaped, as in a repr."""
+    return sorted({str(path).replace("\\", "\\\\"), str(path)}, key=len, reverse=True)
+
+
 def write_atomic(path, text):
     """Write a file via a temporary file, so that parallel processes writing the same file don't interleave."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -260,12 +265,14 @@ class Converter:
                     pages, flags = self._convert_file(item, tmp)
                 except Exception as e:  # noqa: BLE001 # one bad file mustn't stop the others
                     display = member or path.name
-                    message = str(e).replace(str(item), display)
+                    message = str(e)
+                    for spelling in spellings(item):
+                        message = message.replace(spelling, display)
                     state["errors"].append(f"{display}: {type(e).__name__}: {message}"[:300])
                     continue
                 results.append({"member": member, "pages": pages, "flags": flags})
         # Error messages mustn't vary between runs, so temporary paths are removed.
-        temporary = re.compile(re.escape(str(tmp)) + r"[^\s'\"]*")
+        temporary = re.compile("(?:" + "|".join(map(re.escape, spellings(tmp))) + r")[^\s'\"]*")
         errors = [temporary.sub("[temporary file]", error) for error in state["errors"]]
         return {"items": results, "errors": errors, "skipped": state["skipped"]}
 

@@ -1,11 +1,12 @@
 import json
 import zipfile
+from pathlib import PureWindowsPath
 
 import openpyxl
 import pymupdf
 import pytest
 
-from nutcracker import Converter, render, sheet_text, sniff
+from nutcracker import Converter, render, sheet_text, sniff, spellings
 from tests import requires_ocr
 
 # The base-14 fonts lack Polish letters.
@@ -140,6 +141,12 @@ def test_error_without_temporary_path(tmp_path):
     data = Converter(tmp_dir=tmp_path / "tmp").convert(path)
 
     assert data["errors"] == ["dir/empty.pdf: EmptyFileError: Cannot open empty file: filename='dir/empty.pdf'."]
+
+
+def test_spellings():
+    path = PureWindowsPath("C:/Temp/a.pdf")
+
+    assert spellings(path) == [repr(str(path))[1:-1], str(path)]
 
 
 def test_pdf(tmp_path):
