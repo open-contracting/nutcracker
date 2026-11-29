@@ -23,6 +23,6 @@ Run the tests:
 Change the output
 -----------------
 
-A change to how files are converted changes the output of :meth:`~nutcracker.Converter.convert`. Release it as a new version, so that cached conversions are invalidated.
+A change that can give different output for the same input (in :meth:`~nutcracker.Converter.convert`'s items, errors or skipped members) must increment ``OUTPUT_VERSION`` in ``nutcracker/__init__.py``, which invalidates cached conversions. A release that doesn't change the output keeps them.
 
 A change to how pages are OCR'd (like the resolution) must increment ``OCR_VERSION`` in ``nutcracker/pdf.py``, which invalidates the OCR store. Otherwise, the OCR store's folder name must stay the same for the same tools.

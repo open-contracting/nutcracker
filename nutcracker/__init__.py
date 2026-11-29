@@ -28,6 +28,10 @@ except ModuleNotFoundError as e:  # the "pdf" extra isn't installed
 
 __all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "render"]
 
+# Increment if the same input can give different output, to invalidate cached conversions. The next value is 2: this
+# value is the release whose cached conversions it keeps.
+OUTPUT_VERSION = "0.0.1"
+
 # Counted after collapsing repeated rows. Sheets longer than this are data (traffic counts, address lists), and the
 # marker gives the total.
 MAX_SHEET_ROWS = 5000
@@ -154,9 +158,9 @@ def ocr_version():
 
 @functools.cache
 def tools(ocr):
-    """Return the versions of this package and of the tools and libraries that shape its output."""
+    """Return the output version, and the versions of the tools and libraries that shape the output."""
     return {
-        "nutcracker": package_version("opencontracting-nutcracker"),
+        "nutcracker": OUTPUT_VERSION,
         "ocr": ocr_version() if ocr else None,
         "pandoc": first_line(["pandoc", "--version"]),
         "7-zip": first_line([archive.seven_zip()]),
