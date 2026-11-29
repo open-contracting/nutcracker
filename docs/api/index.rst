@@ -5,6 +5,6 @@ API reference
    :members: Converter, render, ARCHIVES, CONVERTIBLE, IMAGES
 
 .. automodule:: nutcracker.archive
-   :members: list_7z, member_title, zip_listing, zip_name
+   :members: list_7z, member_title, unescape, zip_info_name, zip_is_dir, zip_listing, zip_name
 
 .. automodule:: nutcracker.exceptions

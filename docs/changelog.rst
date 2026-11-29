@@ -1,6 +1,16 @@
 Changelog
 =========
 
+0.0.3 (Unreleased)
+------------------
+
+-  ZIP member names are decoded with :func:`~nutcracker.archive.zip_name`, which takes the name's bytes, flags and extra field, as in a central directory, and :func:`~nutcracker.archive.zip_info_name`, which takes a ``ZipInfo``. It reads the Info-ZIP Unicode Path field, and UTF-8 names without the UTF-8 flag. ``zip_name`` took a ``ZipInfo``.
+-  Bytes that an archiver escaped as U+EF00 + byte are decoded on their own, by :func:`~nutcracker.archive.unescape`, instead of with the rest of the name, which could garble it.
+-  ZIPs read by 7-Zip (split ZIPs, and ZIPs that ``zipfile`` can't read) take their members' names from the central directory, if readable. 7-Zip reads names without the UTF-8 flag as cp437.
+-  :func:`~nutcracker.archive.list_7z`'s names are repaired by :func:`~nutcracker.archive.member_title`, so :meth:`~nutcracker.Converter.convert` reports members' final names.
+-  ZIP directories are recognized by their DOS or Unix attributes and by trailing backslashes, as well as by trailing slashes, instead of being reported as skipped members.
+-  Cached conversions are invalidated (``OUTPUT_VERSION`` 2), as member names change.
+
 0.0.2 (2026-11-29)
 ------------------
 

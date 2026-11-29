@@ -1,12 +1,14 @@
 import io
+import struct
 import subprocess
 import sys
 import zipfile
+import zlib
 
 import pytest
 
 from nutcracker import Converter
-from nutcracker.archive import member_title, safe_member, seven_zip, zip_listing
+from nutcracker.archive import list_7z, member_title, safe_member, seven_zip, zip_listing, zip_name
 from tests import requires_7zip
 
 
@@ -32,6 +34,52 @@ def zip_bytes(members):
 )
 def test_member_title(name, expected):
     assert member_title(name) == expected
+
+
+def unicode_path(name, raw, version=1):
+    data = bytes([version]) + struct.pack("<I", zlib.crc32(raw)) + name.encode()
+    return struct.pack("<HH", 0x7075, len(data)) + data
+
+
+@pytest.mark.parametrize(
+    ("raw", "flags", "extra", "expected"),
+    [
+        ("Załącznik.pdf".encode(), 0x800, b"", "Załącznik.pdf"),
+        # UTF-8, with a Windows-1250 byte escaped as U+EF00 + byte.
+        ("Załączniki/Nowobatycka.pdf".encode(), 0x800, b"", "Załączniki/Nowobałtycka.pdf"),
+        # UTF-8 without the flag, from macOS archivers.
+        ("Załącznik.pdf".encode(), 0, b"", "Załącznik.pdf"),
+        # cp852, from Polish Windows archivers.
+        ("Załącznik.pdf".encode("cp852"), 0, b"", "Załącznik.pdf"),
+        # The Unicode Path field, with backslashes.
+        (b"Zacznik.pdf", 0, unicode_path("dir\\Załącznik.pdf", b"Zacznik.pdf"), "dir/Załącznik.pdf"),
+        # The Unicode Path field, for another name.
+        ("Załącznik.pdf".encode("cp852"), 0, unicode_path("Other.pdf", b"other"), "Załącznik.pdf"),
+        # The Unicode Path field, filled with the name read as cp437.
+        (
+            "Załącznik.pdf".encode("cp852"),
+            0,
+            unicode_path("Załącznik.pdf".encode("cp852").decode("cp437"), "Załącznik.pdf".encode("cp852")),
+            "Załącznik.pdf",
+        ),
+    ],
+)
+def test_zip_name(raw, flags, extra, expected):
+    assert zip_name(raw, flags, extra) == expected
+
+
+def test_zip_listing_directories(tmp_path):
+    path = tmp_path / "a.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("dir/", "")
+        z.writestr("windows\\", "")
+        info = zipfile.ZipInfo("dos")
+        info.external_attr = 0x10
+        z.writestr(info, "")
+        z.writestr("dir/a.txt", "Text")
+
+    with zipfile.ZipFile(path) as z:
+        assert [name for name, *_ in zip_listing(z)] == ["dir/a.txt"]
 
 
 def test_zip(tmp_path):
@@ -69,6 +117,16 @@ def test_zip_cp852(tmp_path):
     data = Converter().convert(path)
 
     assert data["items"][0]["member"] == "Załącznik.txt"
+
+
+@requires_7zip
+def test_list_7z_zip_cp852(tmp_path):
+    path = tmp_path / "a.zip"
+    path.write_bytes(zip_bytes({"ZaXXcznik.txt": "Text"}).replace(b"ZaXX", "Załą".encode("cp852")))
+
+    members, _ = list_7z(path)
+
+    assert [(name, size) for name, size, *_ in members] == [("Załącznik.txt", 4)]
 
 
 def test_too_deep(tmp_path):

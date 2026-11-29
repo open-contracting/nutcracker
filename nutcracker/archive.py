@@ -2,8 +2,10 @@
 
 import re
 import shutil
+import struct
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 from nutcracker.exceptions import ConversionError
@@ -14,6 +16,10 @@ MAX_MEMBER_BYTES = 2_000_000_000
 # Archives in Polish tender documents nest at most 4 deep.
 MAX_DEPTH = 5
 POLISH_LETTERS = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")
+# Bytes that 7-Zip and some archivers couldn't decode, each escaped as U+EF00 + byte.
+ESCAPED = re.compile("[-]+")
+# The Info-ZIP Unicode Path extra field's ID.
+UNICODE_PATH = 0x7075
 
 
 def seven_zip():
@@ -32,31 +38,79 @@ def safe_member(name):
     )
 
 
-def zip_name(info):
-    """Decode a ZIP member's name; ZIPs without the UTF-8 flag are usually from Polish Windows (cp852)."""
-    if info.flag_bits & 0x800:
-        return info.filename
-    try:
-        return info.filename.encode("cp437").decode("cp852")
-    except UnicodeError:
-        return info.filename
-
-
-def member_title(name):
+def unescape(name):
     """
-    Repair a member name stored without the UTF-8 flag, as listed by :func:`zip_name` or :func:`list_7z`.
+    Decode the bytes that 7-Zip and some archivers escape as U+EF00 + byte, when they can't decode a name.
 
-    7-Zip maps each byte it can't decode to U+EF00 + byte; :func:`zip_name` reads UTF-8 names from macOS archivers as
-    cp852. The bytes are cp852 in ZIPs from Polish Windows, but ISO-8859-2 or Windows-1250 in names that another tool
-    mangled before packing (7z stores names in Unicode): the encoding that yields the most Polish letters wins.
+    Each run of escaped bytes is decoded as UTF-8, else as cp852, ISO-8859-2 or Windows-1250, whichever yields the most
+    Polish letters. The rest of the name is already decoded.
     """
-    if any(0xEF80 <= ord(c) <= 0xEFFF for c in name):
-        raw = b"".join(bytes([ord(c) - 0xEF00]) if 0xEF80 <= ord(c) <= 0xEFFF else c.encode() for c in name)
+
+    def decode(match):
+        raw = bytes(ord(c) - 0xEF00 for c in match.group())
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError:
             decoded = [raw.decode(encoding, "replace") for encoding in ("cp852", "iso-8859-2", "cp1250")]
             return max(decoded, key=lambda s: sum(c in POLISH_LETTERS for c in s))
+
+    return ESCAPED.sub(decode, name)
+
+
+def zip_name(raw, flags, extra=b""):
+    """
+    Decode a ZIP member's name from its bytes, general purpose flags and extra field, as in the central directory.
+
+    The name is UTF-8 if the UTF-8 flag is set; else, the Info-ZIP Unicode Path field's name, if any; else, UTF-8 if
+    valid (macOS archivers don't set the flag); else, cp852 (Polish Windows archivers).
+    """
+    if flags & 0x800:
+        return unescape(raw.decode("utf-8", "replace"))
+    position = 0
+    while position + 4 <= len(extra):
+        kind, length = struct.unpack("<HH", extra[position : position + 4])
+        data = extra[position + 4 : position + 4 + length]
+        # The field applies only if written for this name (version 1, with the name's CRC-32). Some archivers fill it
+        # with the name's bytes read as cp437, which is wrong for Polish names.
+        if kind == UNICODE_PATH and len(data) > 5 and data[0] == 1 and data[1:5] == struct.pack("<I", zlib.crc32(raw)):
+            try:
+                name = data[5:].decode("utf-8")
+            except UnicodeDecodeError:
+                break
+            if name != raw.decode("cp437"):
+                return unescape(name.replace("\\", "/"))
+            break
+        position += 4 + length
+    try:
+        return unescape(raw.decode("utf-8"))
+    except UnicodeDecodeError:
+        return raw.decode("cp852")
+
+
+def zip_info_name(info):
+    """Decode a :class:`zipfile.ZipInfo`'s name with :func:`zip_name`."""
+    return zip_name(
+        info.orig_filename.encode("utf-8" if info.flag_bits & 0x800 else "cp437"), info.flag_bits, info.extra
+    )
+
+
+def zip_is_dir(info):
+    """Return whether a :class:`zipfile.ZipInfo` is a directory, by its name or its DOS or Unix attributes."""
+    return (
+        info.orig_filename.endswith(("/", "\\"))
+        or bool(info.external_attr & 0x10)
+        or bool(info.external_attr >> 16 & 0o040000)
+    )
+
+
+def member_title(name):
+    """
+    Repair a member name as listed by 7-Zip: unescape its bytes, or decode it as UTF-8 if it was read as cp852.
+
+    7z stores names in Unicode, but a name that another tool mangled before packing can be UTF-8 read as cp852.
+    """
+    if ESCAPED.search(name):
+        return unescape(name)
     try:
         return name.encode("cp852").decode("utf-8")
     except UnicodeError:
@@ -65,30 +119,49 @@ def member_title(name):
 
 def zip_listing(z):
     """Return ``(name, size, CRC, ZipInfo)`` for each file in a :class:`zipfile.ZipFile`, in directory order."""
-    return [
-        (zip_name(i), i.file_size, f"{i.CRC:08X}", i)
-        for i in z.infolist()
-        if not i.is_dir() and not i.filename.endswith("\\")  # Windows archivers' directories
-    ]
+    return [(zip_info_name(i), i.file_size, f"{i.CRC:08X}", i) for i in z.infolist() if not zip_is_dir(i)]
 
 
 def list_7z(entry):
     """
     List an archive's files with 7-Zip.
 
-    :returns: a list of ``(name, size, name as listed, CRC)`` and a description of 7-Zip's exit status
+    :returns: a list of ``(name, size, name as listed, CRC)``, with names repaired by :func:`member_title`, and a
+        description of 7-Zip's exit status
     """
     result = run([seven_zip(), "l", "-ba", "-slt", "-pnone", str(entry)])
     members, block = [], {}
     for line in [*result.stdout.decode("utf-8", "replace").splitlines(), ""]:
         if not line.strip():
             if block.get("Path") and block.get("Folder") != "+":
-                members.append((block["Path"], int(block.get("Size") or 0), block["Path"], block.get("CRC") or ""))
+                path = block["Path"]
+                members.append((member_title(path), int(block.get("Size") or 0), path, block.get("CRC") or ""))
             block = {}
         elif " = " in line:
             key, value = line.split(" = ", 1)
             block[key] = value
+    if entry.suffix.lower() == ".zip":
+        members = central_directory_names(entry, members)
     return members, f"7zz exit {result.returncode}"
+
+
+def central_directory_names(entry, members):
+    """
+    Rename a ZIP's members as listed by 7-Zip with :func:`zip_name`, if the central directory is readable.
+
+    7-Zip reads names without the UTF-8 flag as cp437. A split ZIP's central directory is in its last volume, the .zip.
+    The listings pair by position, and must agree on sizes and on CRCs (7-Zip can omit an empty file's).
+    """
+    try:
+        with zipfile.ZipFile(entry) as z:
+            listed = zip_listing(z)
+    except (zipfile.BadZipFile, NotImplementedError, OSError):
+        return members
+    if len(listed) != len(members) or any(
+        size != m[1] or (m[3] and crc != m[3].upper()) for (_, size, crc, _), m in zip(listed, members, strict=True)
+    ):
+        return members
+    return [(name, *m[1:]) for (name, *_), m in zip(listed, members, strict=True)]
 
 
 def wanted_member(name, size, state, prefix):
@@ -112,11 +185,9 @@ def extract_members(entry, out, state, prefix, split):
     if entry.suffix.lower() == ".zip" and not split:
         try:
             with zipfile.ZipFile(entry) as z:
-                infos = [i for i in z.infolist() if not i.is_dir()]
                 pairs = []
-                for n, info in enumerate(infos):
-                    name = zip_name(info)
-                    if not wanted_member(name, info.file_size, state, prefix):
+                for n, (name, size, _, info) in enumerate(zip_listing(z)):
+                    if not wanted_member(name, size, state, prefix):
                         continue
                     path = out / f"{n}{PurePosixPath(name).suffix.lower()}"
                     try:

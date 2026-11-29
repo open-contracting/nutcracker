@@ -28,9 +28,8 @@ except ModuleNotFoundError as e:  # the "pdf" extra isn't installed
 
 __all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "render"]
 
-# Increment if the same input can give different output, to invalidate cached conversions. The next value is 2: this
-# value is the release whose cached conversions it keeps.
-OUTPUT_VERSION = "0.0.1"
+# Increment if the same input can give different output, to invalidate cached conversions.
+OUTPUT_VERSION = 2
 
 # Counted after collapsing repeated rows. Sheets longer than this are data (traffic counts, address lists), and the
 # marker gives the total.
