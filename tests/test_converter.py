@@ -6,6 +6,7 @@ import openpyxl
 import pymupdf
 import pytest
 
+import nutcracker
 from nutcracker import Converter, render, sheet_text, sniff, spellings
 from tests import requires_ocr
 
@@ -306,3 +307,15 @@ def test_cache_by_name(tmp_path, monkeypatch):
     assert converter.convert(second, names={second: "a.txt"}) == data
     with pytest.raises(TypeError):
         converter.convert(second)
+
+
+def test_tools_textutil_only_without_libreoffice(monkeypatch):
+    found = {"textutil": "/usr/bin/textutil", "soffice": None}
+    monkeypatch.setattr(nutcracker, "which", lambda *commands: next(filter(None, map(found.get, commands)), None))
+    monkeypatch.setattr(nutcracker, "first_line", lambda *_: "LibreOffice 26" if found["soffice"] else None)
+
+    for libreoffice, expected in [(None, True), ("/usr/bin/soffice", False)]:
+        found["soffice"] = libreoffice
+        nutcracker.tools.cache_clear()
+        assert (nutcracker.tools(ocr=False)["textutil"] is not None) == expected
+    nutcracker.tools.cache_clear()

@@ -1,6 +1,6 @@
 """Report the tools that are installed, and how each format is converted with them."""
 
-from nutcracker import OUTPUT_VERSION, archive, tools
+from nutcracker import OUTPUT_VERSION, archive, textutil_version, tools
 from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES
 
 
@@ -14,6 +14,8 @@ def check():
     """
     found = {key: value for key, value in tools(ocr=True).items() if key != "nutcracker"}
     found.setdefault("unrar", None)
+    # tools() omits textutil if LibreOffice is installed, as it is then unused.
+    found["textutil"] = textutil_version()
     has = {key: value is not None for key, value in found.items()}
     rar = has["7-zip"] and archive.rar_codecs()
 

@@ -155,11 +155,17 @@ def ocr_version():
         return None
 
 
+def textutil_version():
+    """Return macOS's version, as textutil has no version option, or ``None`` if textutil isn't installed."""
+    return platform.mac_ver()[0] if which("textutil") else None
+
+
 @functools.cache
 def tools(ocr):
     """Return the output version, and the versions of the tools and libraries that shape the output."""
     # unrar is listed only if installed, so that the keys of conversions without it don't depend on it.
     unrar = first_line(["unrar"]) if which("unrar") else None
+    libreoffice = first_line([which("soffice", "libreoffice") or "soffice", "--version"])
     return {
         **({"unrar": unrar} if unrar else {}),
         "nutcracker": OUTPUT_VERSION,
@@ -167,9 +173,9 @@ def tools(ocr):
         "pandoc": first_line(["pandoc", "--version"]),
         "7-zip": first_line([archive.seven_zip()]),
         "unar": first_line(["unar", "-v"]),
-        # textutil has no version option.
-        "textutil": platform.mac_ver()[0] if which("textutil") else None,
-        "libreoffice": first_line([which("soffice", "libreoffice") or "soffice", "--version"]),
+        # textutil is used only without LibreOffice. Its version is macOS's, which changes more often.
+        "textutil": None if libreoffice else textutil_version(),
+        "libreoffice": libreoffice,
         "pymupdf": package_version("pymupdf"),
         "openpyxl": package_version("openpyxl"),
         "xlrd": package_version("xlrd"),

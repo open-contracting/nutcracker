@@ -15,6 +15,7 @@ NOTHING = dict.fromkeys(
 def installed(monkeypatch):
     def setup(*, rar=False, **found):
         monkeypatch.setattr(check, "tools", lambda **_: NOTHING | found)
+        monkeypatch.setattr(check, "textutil_version", lambda: found.get("textutil"))
         monkeypatch.setattr(check.archive, "rar_codecs", lambda: rar)
 
     return setup
