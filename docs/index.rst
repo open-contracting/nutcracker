@@ -28,13 +28,71 @@ Nutcracker calls these command-line tools, if installed:
    * - `7-Zip <https://www.7-zip.org>`__ (``7zz`` or ``7z``)
      - .7z, .rar, split archives, and ZIPs that Python can't read
    * - `The Unarchiver <https://theunarchiver.com/command-line>`__ (``unar``)
-     - RAR archives that 7-Zip can't decompress
+     - RAR archives, if 7-Zip can't decompress them (Homebrew's and Ubuntu's 7-Zip have no RAR codecs)
    * - ``textutil`` (macOS)
      - .doc, .rtf, .odt, .ods
    * - `LibreOffice <https://www.libreoffice.org>`__ (``soffice``)
      - .doc, .rtf, .odt, .ods, without ``textutil``
 
 Without ``textutil`` or LibreOffice, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. The output of ``textutil`` and of LibreOffice differ, so the same .doc file can yield different text on macOS and Linux.
+
+Installing the tools
+~~~~~~~~~~~~~~~~~~~~
+
+On Ubuntu 24.04 or Debian:
+
+.. code-block:: bash
+
+   sudo apt-get update
+   sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar
+   pip install opencontracting-nutcracker[pdf]
+
+``tesseract-ocr`` includes the orientation model. Ubuntu's own Python refuses ``pip install`` outside a virtual environment. On GitHub's Ubuntu runners, the ``apt-get install`` takes about 30 seconds.
+
+On macOS, with `Homebrew <https://brew.sh>`__:
+
+.. code-block:: bash
+
+   brew install pandoc sevenzip tesseract unar
+   curl -sSfL -o "$(brew --prefix)/share/tessdata/pol.traineddata" https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/pol.traineddata
+   pip install opencontracting-nutcracker[pdf]
+
+Homebrew's ``tesseract-lang`` also installs the Polish model, with every other language. Ubuntu's ``tesseract-ocr-pol``, Homebrew's ``tesseract-lang`` and the ``curl`` command install the same model (tessdata_fast).
+
+On Windows, with `Chocolatey <https://chocolatey.org>`__:
+
+.. code-block:: bash
+
+   choco install 7zip pandoc
+   pip install opencontracting-nutcracker[pdf]
+
+Windows is tested with 7-Zip, pandoc and PyMuPDF only. Tesseract's Windows installer lacks the Polish model, and The Unarchiver has no Windows command. Chocolatey's 7-Zip decompresses RAR archives itself.
+
+In a coding agent's cloud environment
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Cloud environments for coding agents run Ubuntu, and allow ``apt-get`` and ``pip`` by default. Put the Ubuntu commands above (with ``sudo`` if the script doesn't run as root):
+
+-  **Claude Code on the web**: in the environment's `setup script <https://code.claude.com/docs/en/cloud-environments>`__, which runs as root on Ubuntu 24.04. An environment is cached if its setup script finishes in about five minutes.
+-  **OpenAI Codex**: in the environment's `setup script <https://learn.chatgpt.com/docs/environments/cloud-environment>`__. The agent has no internet access by default, but the setup script does.
+-  **GitHub Copilot coding agent**: in the ``copilot-setup-steps`` job of ``.github/workflows/copilot-setup-steps.yml`` (`documentation <https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment>`__):
+
+   .. code-block:: yaml
+
+      on: workflow_dispatch
+      jobs:
+        copilot-setup-steps:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/setup-python@v7
+              with:
+                python-version: '3.14'
+            - run: |
+                sudo apt-get update
+                sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar
+                pip install opencontracting-nutcracker[pdf]
+
+Claude's code execution sandbox (used by the Claude API and by skills on claude.ai) can't run Nutcracker fully: it has 7-Zip and unrar, but not PyMuPDF, Tesseract, LibreOffice or pandoc, and the API's sandbox has no internet access.
 
 Usage
 -----
