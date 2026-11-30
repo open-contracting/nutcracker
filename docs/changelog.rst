@@ -1,7 +1,7 @@
 Changelog
 =========
 
-0.0.3 (Unreleased)
+0.0.3 (2026-11-29)
 ------------------
 
 -  ZIP member names are decoded with :func:`~nutcracker.archive.zip_name`, which takes the name's bytes, flags and extra field, as in a central directory, and :func:`~nutcracker.archive.zip_info_name`, which takes a ``ZipInfo``. It reads the Info-ZIP Unicode Path field, and UTF-8 names without the UTF-8 flag. ``zip_name`` took a ``ZipInfo``.
