@@ -39,3 +39,12 @@ def test_archive(tmp_path):
     assert result.exit_code == 1
     assert result.stdout == "# a.txt\nOne\n"
     assert result.stderr == "error: b.xml: ParseError: no element found: line 1, column 3\nskipped: c.dwg\n"
+
+
+def test_help():
+    result = CliRunner().invoke(main, ["--help"])
+
+    assert result.exit_code == 0
+    # Click keeps the markers' lines as written.
+    assert "\n    [skreślono: ...]      around struck-through (deleted) text\n" in result.stdout
+    assert "NUTCRACKER_CACHE_DIR" in result.stdout

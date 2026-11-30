@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 -  RAR archives that 7-Zip can't decompress are extracted with RARLAB's unrar, if installed, before The Unarchiver. Its version is part of the cache key only if it's installed.
+-  ``nutcracker --help`` describes the formats, the output's markers, the tools that formats need, exit statuses and caching.
 -  ``nutcracker --check`` (with ``--json``) and :func:`nutcracker.check.check` report the installed tools, how each format is converted, and what fails without the missing tools.
 -  The ``NUTCRACKER_CACHE_DIR`` and ``NUTCRACKER_OCR_DIR`` environment variables set the command's ``--cache-dir`` and ``--ocr-dir`` options.
 -  On Windows, members of 7z and RAR archives with non-ASCII names are converted, instead of skipped. 7-Zip lists them in UTF-8, instead of the console's code page. Their names have forward slashes, like on other platforms.

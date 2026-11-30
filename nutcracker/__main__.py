@@ -34,12 +34,32 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, check, as_json):
     """
     Convert FILE to text, and print it.
 
-    If FILE is an archive, print each member's text after a "# member" line. If FILE is the entry point of a split
-    archive, PARTS are its other volumes. Errors are printed to standard error.
+    FILE can be a PDF; an image (OCR'd); a Word (.docx, .docm, .doc), OpenDocument (.odt, .ods), RTF, HTML, PowerPoint
+    (.pptx), Excel (.xlsx, .xlsm, .xls), XML or text file; or an archive (.zip, .7z, .rar, or a split archive's first
+    volume, whose other volumes are PARTS). Archives are opened recursively, and each member's text is printed after a
+    "# member" line. Members in other formats, like CAD drawings, are skipped.
 
-    With --check, report the tools found and what fails without the missing ones. The exit status is 1 if anything
-    fails.
-    """
+    \b
+    Markers in the text:
+      [page N]              before each page, if there are many
+      [page N: ocr]         before a page whose text is from OCR, which can misread characters
+      [page N: no text]     before a page without text, like a scan with OCR off (--no-ocr)
+      [page N: drawing]     before a page larger than A3 without text, like a technical drawing
+      [skreślono: ...]      around struck-through (deleted) text
+      ## Sheet: NAME        before each sheet of a spreadsheet
+      [previous row repeated N times], [truncated after N of M rows]   in long sheets
+
+    Errors ("error: ...") and skipped members ("skipped: ...") are printed to standard error. The exit status is 0 if
+    everything converted, 1 if any file or member failed (the others are still printed), and 2 for a usage error.
+
+    Some formats need command-line tools: pandoc, Tesseract (with its pol and osd models), 7-Zip, LibreOffice or
+    textutil, and unrar or The Unarchiver. Run "nutcracker --check" to see which are installed and which formats fail
+    without them, and add --json for a report that a script can read. Its exit status is 1 if any format fails.
+
+    With --cache-dir, conversions are cached by the files' contents and the tools' versions. With --ocr-dir, OCR text
+    is stored by page, and reused if the file is renamed or repacked. A large archive with scans can take minutes to
+    convert, so set both to avoid repeating the work.
+    """  # noqa: D301 # click's \b (a backspace) stops it rewrapping a paragraph
     if check:
         report(as_json)
     if file is None:
