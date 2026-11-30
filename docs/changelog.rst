@@ -4,6 +4,7 @@ Changelog
 0.0.4 (Unreleased)
 ------------------
 
+-  On Linux, LibreOffice runs with its headless backend (``SAL_USE_VCLPLUGIN=svp``), as in Anthropic's skills.
 -  RAR archives that 7-Zip can't decompress are extracted with RARLAB's unrar, if installed, before The Unarchiver. Its version is part of the cache key only if it's installed.
 -  ``nutcracker --help`` describes the formats, the output's markers, the tools that formats need, exit statuses and caching.
 -  ``nutcracker --check`` (with ``--json``) and :func:`nutcracker.check.check` report the installed tools, how each format is converted, and what fails without the missing tools.

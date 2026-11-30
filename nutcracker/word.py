@@ -1,8 +1,10 @@
 """Convert word-processing documents, presentations and HTML, with pandoc, textutil (macOS) or LibreOffice."""
 
 import io
+import os
 import posixpath
 import re
+import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -33,14 +35,20 @@ def convert_textutil(path):
 
 def convert_libreoffice(path, tmp, fmt):
     """Convert a file to another format (like "docx") with LibreOffice, and return the new file's path."""
-    soffice = which("soffice", "libreoffice")
-    if not soffice:
+    executable = which("soffice", "libreoffice")
+    if not executable:
         raise ConversionError(f"textutil (macOS) or LibreOffice is needed to convert {path.suffix} files")
     out = tmp / "libreoffice"
     # A profile per conversion, as LibreOffice won't start while another process uses the default profile.
     profile = (tmp / "libreoffice-profile").absolute().as_uri()
-    command = [soffice, f"-env:UserInstallation={profile}", "--headless", "--convert-to", fmt, "--outdir", str(out)]
-    result = run([*command, str(path)])
+    command = [executable, f"-env:UserInstallation={profile}", "--headless", "--convert-to", fmt, "--outdir", str(out)]
+    env = None
+    if sys.platform.startswith("linux"):
+        # LibreOffice's headless backend, as in Anthropic's skills, which run it in Claude's sandbox. Other platforms'
+        # builds may lack it.
+        # https://github.com/anthropics/skills/blob/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/docx/scripts/office/soffice.py
+        env = {**os.environ, "SAL_USE_VCLPLUGIN": "svp"}
+    result = run([*command, str(path)], env=env)
     converted = out / f"{path.stem}.{fmt}"
     if result.returncode or not converted.exists():
         raise ConversionError(f"LibreOffice: {result.stderr.decode('utf-8', 'replace')[:200]}")
