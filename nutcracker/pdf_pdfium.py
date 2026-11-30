@@ -104,10 +104,10 @@ class Page:
     def text(self):
         """Return the page's text layer, followed by its tagged ActualText if that has twice as many words."""
         textpage = self._page.get_textpage()
-        # PDFium ends lines with \r\n, and marks a hyphen that breaks a word across lines as U+FFFE in text (U+0002 by
-        # character), joining the halves.
-        text = textpage.get_text_range().replace("\r\n", "\n").replace("\r", "\n")
-        text = text.replace("￾", "-\n").replace("\x02", "-\n")
+        # Text off the page is left out, as by PyMuPDF. PDFium ends lines with \r\n, and marks a hyphen that breaks a
+        # word across lines as U+FFFE in text (U+0002 by character), joining the halves.
+        text = textpage.get_text_bounded().replace("\r\n", "\n").replace("\r", "\n")
+        text = text.replace("\ufffe", "-\n").replace("\x02", "-\n")
         textpage.close()
         # Some PDFs (e.g. from Word) draw text as images and keep it only as ActualText in the structure tree. Their
         # text layer still has untagged text, like headers and footers.
