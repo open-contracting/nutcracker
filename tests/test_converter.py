@@ -188,6 +188,25 @@ def test_pdf_struck(tmp_path):
     assert data["items"][0]["pages"] == [f"{before}[skreślono: removed] wymagane dokumenty.\n"]
 
 
+def test_pdf_struck_annotation(tmp_path):
+    path = tmp_path / "a.pdf"
+    before = "Wykonawca dostarczy "
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), f"{before}removed wymagane dokumenty.", fontname="helv", fontsize=12)
+        x0 = 72 + pymupdf.get_text_length(before, fontname="helv", fontsize=12)
+        x1 = x0 + pymupdf.get_text_length("removed", fontname="helv", fontsize=12)
+        # Other annotations, around "Wykonawca", are ignored.
+        page.add_rect_annot(pymupdf.Rect(72, 60, 130, 75))
+        page.add_underline_annot(pymupdf.Rect(72, 60, 130, 75))
+        page.add_strikeout_annot(pymupdf.Rect(x0, 60, x1, 75))
+        doc.save(path)
+
+    data = Converter().convert(path)
+
+    assert data["items"][0]["pages"] == [f"{before}[skreślono: removed] wymagane dokumenty.\n"]
+
+
 def test_pdf_without_pymupdf(tmp_path, monkeypatch):
     monkeypatch.setattr("nutcracker.pdf", None)
     path = tmp_path / "a.pdf"

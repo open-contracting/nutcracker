@@ -5,6 +5,7 @@ Changelog
 ------------------
 
 -  On Windows, members of 7z and RAR archives with non-ASCII names are converted, instead of skipped. 7-Zip lists them in UTF-8, instead of the console's code page. Their names have forward slashes, like on other platforms.
+-  PDF pages with thousands of annotations convert in a fraction of a second, instead of minutes. Only strike-out annotations are loaded.
 
 0.0.3 (2026-11-29)
 ------------------

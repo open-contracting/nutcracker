@@ -108,7 +108,9 @@ def strike_lines(page):
             elif item[0] == "re" and item[1].height < 2 and item[1].width > 2:
                 lines.append((item[1].x0, item[1].x1, (item[1].y0 + item[1].y1) / 2))
     lines.extend(
-        (a.rect.x0, a.rect.x1, (a.rect.y0 + a.rect.y1) / 2) for a in page.annots() or [] if a.type[1] == "StrikeOut"
+        # Filter by type, as loading each annotation walks the page's list, and drawings can have thousands.
+        (a.rect.x0, a.rect.x1, (a.rect.y0 + a.rect.y1) / 2)
+        for a in page.annots(types=[pymupdf.PDF_ANNOT_STRIKE_OUT]) or []
     )
     return lines
 
