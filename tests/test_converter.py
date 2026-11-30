@@ -3,11 +3,12 @@ import zipfile
 from pathlib import PureWindowsPath
 
 import openpyxl
-import pymupdf
 import pytest
 
 import nutcracker
 from nutcracker import Converter, render, sheet_text, sniff, spellings
+from nutcracker.exceptions import ConversionError
+from nutcracker.pdf_mupdf import pymupdf  # imported with its warning suppressed
 from tests import requires_ocr
 
 # The base-14 fonts lack Polish letters.
@@ -150,28 +151,59 @@ def test_spellings():
     assert spellings(path) == [repr(str(path))[1:-1], str(path)]
 
 
-def test_pdf(tmp_path):
+def test_pdf(tmp_path, pdf_backend):
     path = tmp_path / "a.pdf"
     text_pdf(path, TEXT, "")
 
-    data = Converter(ocr=False).convert(path)
+    data = Converter(ocr=False, pdf_backend=pdf_backend).convert(path)
 
     assert data["items"][0]["pages"] == [f"{TEXT}\n", ""]
     assert data["items"][0]["flags"] == ["", "no text"]
 
 
-def test_pdf_drawing(tmp_path):
+def test_pdf_hyphenation(tmp_path, pdf_backend):
+    path = tmp_path / "a.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), "Wojewodztwa warminsko-", fontname="helv", fontsize=12)
+        page.insert_text((72, 88), "mazurskiego i podlaskiego.", fontname="helv", fontsize=12)
+        doc.save(path)
+
+    data = Converter(ocr=False, pdf_backend=pdf_backend).convert(path)
+
+    assert data["items"][0]["pages"] == ["Wojewodztwa warminsko-\nmazurskiego i podlaskiego.\n"]
+
+
+def test_pdf_form_field(tmp_path, pdf_backend):
+    path = tmp_path / "a.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), "Wykonawca dostarczy dokumenty.", fontname="helv", fontsize=12)
+        widget = pymupdf.Widget()
+        widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
+        widget.field_name = "signature"
+        widget.field_value = "Dokument podpisany przez Jan Kowalski"
+        widget.rect = pymupdf.Rect(72, 200, 400, 230)
+        page.add_widget(widget)
+        doc.save(path)
+
+    data = Converter(ocr=False, pdf_backend=pdf_backend).convert(path)
+
+    assert data["items"][0]["pages"] == ["Wykonawca dostarczy dokumenty.\nDokument podpisany przez Jan Kowalski\n"]
+
+
+def test_pdf_drawing(tmp_path, pdf_backend):
     path = tmp_path / "a.pdf"
     with pymupdf.open() as doc:
         doc.new_page(width=2000, height=1400)
         doc.save(path)
 
-    data = Converter().convert(path)
+    data = Converter(pdf_backend=pdf_backend).convert(path)
 
     assert data["items"][0]["flags"] == ["drawing"]
 
 
-def test_pdf_struck(tmp_path):
+def test_pdf_struck(tmp_path, pdf_backend):
     path = tmp_path / "a.pdf"
     before = "Wykonawca dostarczy "
     with pymupdf.open() as doc:
@@ -184,12 +216,12 @@ def test_pdf_struck(tmp_path):
         page.draw_line((72, 74), (130, 74))
         doc.save(path)
 
-    data = Converter().convert(path)
+    data = Converter(pdf_backend=pdf_backend).convert(path)
 
     assert data["items"][0]["pages"] == [f"{before}[skreślono: removed] wymagane dokumenty.\n"]
 
 
-def test_pdf_struck_annotation(tmp_path):
+def test_pdf_struck_annotation(tmp_path, pdf_backend):
     path = tmp_path / "a.pdf"
     before = "Wykonawca dostarczy "
     with pymupdf.open() as doc:
@@ -203,13 +235,23 @@ def test_pdf_struck_annotation(tmp_path):
         page.add_strikeout_annot(pymupdf.Rect(x0, 60, x1, 75))
         doc.save(path)
 
-    data = Converter().convert(path)
+    data = Converter(pdf_backend=pdf_backend).convert(path)
 
     assert data["items"][0]["pages"] == [f"{before}[skreślono: removed] wymagane dokumenty.\n"]
 
 
-def test_pdf_without_pymupdf(tmp_path, monkeypatch):
-    monkeypatch.setattr("nutcracker.pdf", None)
+@pytest.fixture
+def without_backends(monkeypatch):
+    def missing(name):
+        raise ModuleNotFoundError(name="pymupdf" if name.endswith("mupdf") else "pypdfium2")
+
+    nutcracker.pdf.backend.cache_clear()
+    monkeypatch.setattr(nutcracker.pdf.importlib, "import_module", missing)
+    yield
+    nutcracker.pdf.backend.cache_clear()
+
+
+def test_pdf_without_backends(tmp_path, without_backends):
     path = tmp_path / "a.pdf"
     text_pdf(path, TEXT)
 
@@ -217,52 +259,67 @@ def test_pdf_without_pymupdf(tmp_path, monkeypatch):
 
     assert data["errors"] == [
         (
-            "a.pdf: ConversionError: PyMuPDF is needed to convert PDFs and images: "
-            "pip install opencontracting-nutcracker[pdf]"
+            "a.pdf: ConversionError: pypdfium2 or PyMuPDF is needed to convert PDFs and images: "
+            "pip install pypdfium2 pillow"
         )
     ]
 
 
+def test_pdf_backend_not_installed(without_backends):
+    with pytest.raises(ConversionError, match=r"^The pymupdf PDF backend isn't installed: pip install pymupdf$"):
+        Converter(pdf_backend="pymupdf")
+
+
+def test_pdf_backend_unknown():
+    with pytest.raises(ConversionError, match=r"^Unknown PDF backend 'fitz': choose from pymupdf, pypdfium2$"):
+        Converter(pdf_backend="fitz")
+
+
 @requires_ocr
 @pytest.mark.parametrize("rotate", [0, 90])
-def test_ocr(tmp_path, rotate):
+def test_ocr(tmp_path, rotate, pdf_backend):
     path = tmp_path / "scan.pdf"
     scanned_pdf(path, rotate)
 
-    data = Converter(ocr_dir=tmp_path / "ocr").convert(path)
+    data = Converter(ocr_dir=tmp_path / "ocr", pdf_backend=pdf_backend).convert(path)
 
     assert data["items"][0]["flags"] == ["ocr"]
     assert "specyfikacji" in data["items"][0]["pages"][0]
 
 
 @requires_ocr
-def test_ocr_image(tmp_path):
+def test_ocr_image(tmp_path, pdf_backend):
     pdf = tmp_path / "scan.pdf"
     scanned_pdf(pdf)
     path = tmp_path / "scan.png"
     with pymupdf.open(pdf) as doc:
         doc[0].get_pixmap(dpi=100).save(path)
 
-    data = Converter().convert(path)
+    data = Converter(pdf_backend=pdf_backend).convert(path)
 
     assert data["items"][0]["flags"] == ["ocr"]
     assert "specyfikacji" in data["items"][0]["pages"][0]
 
 
-def test_image_without_ocr(tmp_path):
+def test_image_without_ocr(tmp_path, pdf_backend):
     path = tmp_path / "blank.png"
     pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 10, 10), 0).save(path)
 
-    data = Converter(ocr=False).convert(path)
+    data = Converter(ocr=False, pdf_backend=pdf_backend).convert(path)
 
     assert data["items"][0] == {"member": None, "pages": [""], "flags": ["no text"]}
 
 
 @requires_ocr
-def test_ocr_store_and_queue(tmp_path):
+def test_ocr_store_and_queue(tmp_path, pdf_backend):
     path = tmp_path / "scan.pdf"
     scanned_pdf(path)
-    converter = Converter(ocr_dir=tmp_path / "ocr", ocr_queue_dir=tmp_path / "queue", cache_dir=tmp_path / "cache")
+    converter = Converter(
+        ocr_dir=tmp_path / "ocr",
+        ocr_queue_dir=tmp_path / "queue",
+        cache_dir=tmp_path / "cache",
+        pdf_backend=pdf_backend,
+    )
 
     deferred = converter.convert(path)
 

@@ -4,20 +4,22 @@ from nutcracker import OUTPUT_VERSION, archive, textutil_version, tools
 from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES
 
 
-def check():
+def check(pdf_backend=None):
     """
     Return the installed tools, how each format is converted, and what fails or differs for lack of a tool.
 
     :returns: a dict with ``output_version``; ``tools``, the version of each tool, or ``None`` if not installed;
         ``formats``, the tools that convert each format, or ``None`` if it fails; ``problems``, what fails; and
         ``notes``, what converts differently than on other platforms
+    :param pdf_backend: the PDF backend's name (default: the first installed)
     """
-    found = {key: value for key, value in tools(ocr=True).items() if key != "nutcracker"}
+    found = {key: value for key, value in tools(ocr=True, pdf_backend_name=pdf_backend).items() if key != "nutcracker"}
     found.setdefault("unrar", None)
     # tools() omits textutil if LibreOffice is installed, as it is then unused.
     found["textutil"] = textutil_version()
     has = {key: value is not None for key, value in found.items()}
     rar = has["7-zip"] and archive.rar_codecs()
+    reader = found["pdf"].split()[0] if found["pdf"] else None
 
     if has["libreoffice"]:
         doc = rtf = "libreoffice, pandoc" if has["pandoc"] else None
@@ -31,9 +33,9 @@ def check():
     formats = {}
     for suffix in sorted(CONVERTIBLE | ARCHIVES):
         if suffix == ".pdf":
-            converter = ("pymupdf, tesseract" if has["ocr"] else "pymupdf") if has["pymupdf"] else None
+            converter = (f"{reader}, tesseract" if has["ocr"] else reader) if reader else None
         elif suffix in IMAGES:
-            converter = "pymupdf, tesseract" if has["pymupdf"] and has["ocr"] else None
+            converter = f"{reader}, tesseract" if reader and has["ocr"] else None
         elif suffix in {".docx", ".docm", ".pptx", ".html", ".htm"}:
             converter = "pandoc" if has["pandoc"] else None
         elif suffix in {".rtf", ".odt"}:
@@ -60,9 +62,12 @@ def check():
         formats[suffix] = converter
 
     problems = []
-    if not has["pymupdf"]:
+    if not reader:
         problems.append(
-            "PyMuPDF isn't installed, so PDFs and images fail. Run: pip install opencontracting-nutcracker[pdf]"
+            f"The {pdf_backend} PDF backend isn't installed, so PDFs and images fail."
+            if pdf_backend
+            else "Neither pypdfium2 nor PyMuPDF is installed, so PDFs and images fail. "
+            "Run: pip install pypdfium2 pillow"
         )
     if not has["ocr"]:
         problems.append(

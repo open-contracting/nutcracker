@@ -30,7 +30,7 @@ jobs:
       # Tesseract's Windows installer lacks the Polish model, and The Unarchiver has no Windows command.
       - if: runner.os == 'Windows'
         run: choco install --no-progress 7zip pandoc
-      - run: pip install .[pdf,test]
+      - run: pip install .[pymupdf,test]
       - run: coverage run --source=nutcracker -m pytest -W error
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:

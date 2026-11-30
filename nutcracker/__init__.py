@@ -15,16 +15,9 @@ from pathlib import Path
 import openpyxl
 import xlrd
 
-from nutcracker import archive, word
+from nutcracker import archive, pdf, word
 from nutcracker.exceptions import ConversionError
 from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES, file_digest, link, run, which
-
-try:
-    from nutcracker import pdf
-except ModuleNotFoundError as e:  # the "pdf" extra isn't installed
-    if e.name != "pymupdf":
-        raise
-    pdf = None
 
 __all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "render"]
 
@@ -147,10 +140,19 @@ def package_version(name):
         return None
 
 
-def ocr_version():
-    """Return the OCR store's folder name, or ``None`` if OCR is unavailable."""
+def pdf_backend(name=None):
+    """Return a PDF backend's module, by name, or the first one installed, or ``None`` if it isn't installed."""
     try:
-        return pdf.ocr_tools()[0] if pdf else None
+        return pdf.backend(name)
+    except ConversionError:
+        return None
+
+
+def ocr_version(pdf_backend_name=None):
+    """Return the OCR store's folder name, or ``None`` if OCR is unavailable."""
+    module = pdf_backend(pdf_backend_name)
+    try:
+        return pdf.ocr_tools(module)[0] if module else None
     except (ConversionError, OSError, TypeError):  # Tesseract or its models aren't installed
         return None
 
@@ -161,22 +163,28 @@ def textutil_version():
 
 
 @functools.cache
-def tools(ocr):
-    """Return the output version, and the versions of the tools and libraries that shape the output."""
+def tools(ocr, pdf_backend_name=None):
+    """
+    Return the output version, and the versions of the tools and libraries that shape the output.
+
+    :param ocr: whether pages are OCR'd
+    :param pdf_backend_name: the PDF backend's name (default: the first installed)
+    """
     # unrar is listed only if installed, so that the keys of conversions without it don't depend on it.
     unrar = first_line(["unrar"]) if which("unrar") else None
     libreoffice = first_line([which("soffice", "libreoffice") or "soffice", "--version"])
+    module = pdf_backend(pdf_backend_name)
     return {
         **({"unrar": unrar} if unrar else {}),
         "nutcracker": OUTPUT_VERSION,
-        "ocr": ocr_version() if ocr else None,
+        "ocr": ocr_version(pdf_backend_name) if ocr else None,
+        "pdf": f"{module.NAME} {module.version()}" if module else None,
         "pandoc": first_line(["pandoc", "--version"]),
         "7-zip": first_line([archive.seven_zip()]),
         "unar": first_line(["unar", "-v"]),
         # textutil is used only without LibreOffice. Its version is macOS's, which changes more often.
         "textutil": None if libreoffice else textutil_version(),
         "libreoffice": libreoffice,
-        "pymupdf": package_version("pymupdf"),
         "openpyxl": package_version("openpyxl"),
         "xlrd": package_version("xlrd"),
     }
@@ -207,9 +215,15 @@ class Converter:
     :param ocr_queue_dir: if set, the pages missing from the OCR store aren't OCR'd. Instead, their files are copied
         to this directory, named by digest, and ``(path, page indexes)`` is appended to :attr:`ocr_queue`. Use
         :meth:`ocr_pages` and :meth:`save_ocr` to OCR them in parallel, then convert the files again.
+    :param pdf_backend: the library that reads PDFs and images: ``"pymupdf"`` or ``"pypdfium2"`` (default: the first
+        installed, in that order)
+    :raises ConversionError: if the chosen PDF backend isn't installed
     """
 
-    def __init__(self, *, cache_dir=None, ocr_dir=None, ocr=True, tmp_dir=None, ocr_queue_dir=None):
+    def __init__(self, *, cache_dir=None, ocr_dir=None, ocr=True, tmp_dir=None, ocr_queue_dir=None, pdf_backend=None):
+        if pdf_backend is not None:
+            pdf.backend(pdf_backend)
+        self.pdf_backend = pdf_backend
         self.cache_dir = None if cache_dir is None else Path(cache_dir)
         self.ocr_dir = None if ocr_dir is None else Path(ocr_dir)
         self.ocr = ocr
@@ -248,7 +262,7 @@ class Converter:
     def ocr_pages(self, path, indexes):
         """Return ``{page index: OCR text}`` for pages of a PDF or image, without using the OCR store."""
         with self._tmp() as tmp:
-            return self._pdf().ocr_pages(path, indexes, Path(tmp))
+            return pdf.ocr_pages(self._pdf(), path, indexes, Path(tmp))
 
     def save_ocr(self, digest, texts):
         """Add ``{page index: OCR text}`` to the OCR store's entry for a file, by its SHA-256."""
@@ -291,9 +305,9 @@ class Converter:
     def _convert_file(self, path, tmp):
         suffix = sniff(path) or path.suffix.lower()
         if suffix == ".pdf":
-            return self._pdf().convert_pdf(path, tmp, self._ocr_texts if self.ocr else None)
+            return pdf.convert_pdf(self._pdf(), path, tmp, self._ocr_texts if self.ocr else None)
         if suffix in IMAGES:
-            return self._pdf().convert_image(path, tmp, self._ocr_texts if self.ocr else None)
+            return pdf.convert_image(self._pdf(), path, tmp, self._ocr_texts if self.ocr else None)
         if suffix == ".pptx":
             return word.convert_pandoc(path, "pptx")
         if suffix in {".docx", ".docm"}:
@@ -353,7 +367,7 @@ class Converter:
         return {i: stored[str(i)] for i in indexes}
 
     def _ocr_store(self, digest):
-        name, ocr_tools = self._pdf().ocr_tools()
+        name, ocr_tools = pdf.ocr_tools(self._pdf())
         folder = self.ocr_dir / name
         if not (folder / "tools.json").exists():
             write_atomic(folder / "tools.json", json.dumps(ocr_tools, indent=2))
@@ -363,7 +377,8 @@ class Converter:
         if self.cache_dir is None:
             return None
         files = [[names.get(p, p.name), digests.get(p) or self._digest(p)] for p in paths]
-        key = json.dumps({"files": files, "ocr": self.ocr, "tools": tools(self.ocr)}, ensure_ascii=False)
+        key = {"files": files, "ocr": self.ocr, "tools": tools(self.ocr, self.pdf_backend)}
+        key = json.dumps(key, ensure_ascii=False)
         key = hashlib.sha256(key.encode()).hexdigest()
         return self.cache_dir / "conversion" / key[:2] / f"{key}.json"
 
@@ -383,10 +398,5 @@ class Converter:
             self.tmp_dir.mkdir(parents=True, exist_ok=True)
         return tempfile.TemporaryDirectory(dir=self.tmp_dir)
 
-    @staticmethod
-    def _pdf():
-        if pdf is None:
-            raise ConversionError(
-                "PyMuPDF is needed to convert PDFs and images: pip install opencontracting-nutcracker[pdf]"
-            )
-        return pdf
+    def _pdf(self):
+        return pdf.backend(self.pdf_backend)

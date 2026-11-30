@@ -4,6 +4,7 @@ Changelog
 0.0.4 (Unreleased)
 ------------------
 
+-  PDFs and images can be read with pypdfium2 and Pillow, which are now dependencies, as well as with PyMuPDF, which the ``pymupdf`` extra installs (``pdf`` remains as its alias). PyMuPDF is used if installed, unless ``Converter(pdf_backend="pypdfium2")`` or ``--pdf-backend pypdfium2`` chooses pypdfium2. Cached conversions are keyed by the library used, instead of by PyMuPDF's version.
 -  .doc, .rtf, .odt and .ods files are converted with LibreOffice if installed, also on macOS, and with ``textutil`` only if not, so that the text is the same on every platform. ``textutil``'s text has Word's field codes and page headers. Cached conversions are invalidated (``OUTPUT_VERSION`` 3). The cache key has ``textutil``'s version (macOS's) only if LibreOffice isn't installed, so that a macOS update doesn't invalidate cached conversions.
 -  LibreOffice runs with its headless backend (``SAL_USE_VCLPLUGIN=svp``), as in Anthropic's skills.
 -  RAR archives that 7-Zip can't decompress are extracted with RARLAB's unrar, if installed, before The Unarchiver. Its version is part of the cache key only if it's installed.

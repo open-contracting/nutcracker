@@ -1,18 +1,14 @@
-"""Convert PDFs and images, with OCR. This module requires the ``pdf`` extra (PyMuPDF)."""
+"""Convert PDFs and images, with OCR, with a backend: :mod:`nutcracker.pdf_mupdf` or :mod:`nutcracker.pdf_pdfium`."""
 
 import functools
 import hashlib
+import importlib
 import json
 import re
-import warnings
 from pathlib import Path
 
-# PyMuPDF warns on import (its SWIG bindings crash if the warning is an error, as with -W error).
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore", DeprecationWarning)
-    import pymupdf
-
-from nutcracker.util import WORD_RE, file_digest, run, words
+from nutcracker.exceptions import ConversionError
+from nutcracker.util import IMAGES, WORD_RE, file_digest, run, words
 
 # A text layer under this many characters counts as none.
 MIN_PAGE_CHARS = 40
@@ -27,28 +23,57 @@ DRAWING_POINTS = 1300
 # 1: Tesseract with the Polish model, 300 dpi greyscale, both readings when orientation detection suggests a rotation.
 OCR_VERSION = 1
 
+#: The PDF backends, by name, in the order of preference when none is chosen.
+BACKENDS = {"pymupdf": "nutcracker.pdf_mupdf", "pypdfium2": "nutcracker.pdf_pdfium"}
+#: The Python packages that each backend needs.
+REQUIREMENTS = {"pymupdf": {"pymupdf"}, "pypdfium2": {"pypdfium2", "PIL"}}
+
 
 @functools.cache
-def ocr_tools():
+def backend(name=None):
+    """
+    Return a PDF backend's module, by name, or the first one installed.
+
+    :raises ConversionError: if the named backend, or every backend, isn't installed
+    """
+    for candidate in [name] if name else BACKENDS:
+        if candidate not in BACKENDS:
+            raise ConversionError(f"Unknown PDF backend {candidate!r}: choose from {', '.join(BACKENDS)}")
+        try:
+            return importlib.import_module(BACKENDS[candidate])
+        except ModuleNotFoundError as e:
+            if e.name not in REQUIREMENTS[candidate]:
+                raise
+    if name:
+        raise ConversionError(f"The {name} PDF backend isn't installed: pip install {name}")
+    raise ConversionError("pypdfium2 or PyMuPDF is needed to convert PDFs and images: pip install pypdfium2 pillow")
+
+
+def open_document(module, path):
+    """Open a PDF or an image with a backend."""
+    return module.open_image(path) if Path(path).suffix.lower() in IMAGES else module.open_pdf(path)
+
+
+@functools.cache
+def ocr_tools(module):
     """
     Return the OCR store's folder name and the tools that shape OCR output.
 
     The folder name is OCR_VERSION and a digest of the tools: Tesseract and Leptonica (by version), the Polish and
-    orientation models (by content) and MuPDF, which renders the pages. Other versions give other text.
+    orientation models (by content) and the renderer of the pages. Other versions give other text.
 
     The folder name must stay the same for the same tools, so that existing OCR stores remain valid.
     """
     version = run(["tesseract", "--version"]).stdout.decode().splitlines()[:2]
     tessdata = re.search(r'"(.+?)"', run(["tesseract", "--list-langs"]).stdout.decode())[1]
     models = [file_digest(Path(tessdata) / f"{lang}.traineddata") for lang in ("pol", "osd")]
-    tools = {"tesseract": [line.strip() for line in version], "models": models, "mupdf": pymupdf.VersionFitz}
+    tools = {"tesseract": [line.strip() for line in version], "models": models, **module.renderer()}
     return f"v{OCR_VERSION}-{hashlib.sha256(json.dumps(tools).encode()).hexdigest()[:12]}", tools
 
 
 def render_page(page, png, rotate=0):
     """Render a page at 300 dpi in greyscale (at most 6,000 pixels long, for large images), rotated clockwise."""
-    scale = min(300 / 72, 6000 / max(page.rect.width, page.rect.height))
-    page.get_pixmap(matrix=pymupdf.Matrix(scale, scale).prerotate(rotate), colorspace=pymupdf.csGRAY).save(png)
+    page.render(png, min(300 / 72, 6000 / max(page.size)), rotate)
 
 
 def rotation(png):
@@ -85,34 +110,10 @@ def ocr_page(page, tmp):
     return text
 
 
-def ocr_pages(path, indexes, tmp):
+def ocr_pages(module, path, indexes, tmp):
     """Return ``{page index: OCR text}`` for pages of a PDF or image."""
-    with pymupdf.open(path) as doc:
+    with open_document(module, path) as doc:
         return {i: ocr_page(doc[i], tmp) for i in indexes}
-
-
-def covered_by_image(page):
-    area = page.rect.width * page.rect.height
-    return any(abs(pymupdf.Rect(info["bbox"]) & page.rect) > 0.85 * area for info in page.get_image_info())
-
-
-def strike_lines(page):
-    """Return (x0, x1, y) of each horizontal line or hairline drawn on the page, and of each strike-out annotation."""
-    lines = []
-    for drawing in page.get_drawings():
-        for item in drawing["items"]:
-            if item[0] == "l":
-                p, q = item[1], item[2]
-                if abs(p.y - q.y) < 1 and abs(q.x - p.x) > 2:
-                    lines.append((min(p.x, q.x), max(p.x, q.x), (p.y + q.y) / 2))
-            elif item[0] == "re" and item[1].height < 2 and item[1].width > 2:
-                lines.append((item[1].x0, item[1].x1, (item[1].y0 + item[1].y1) / 2))
-    lines.extend(
-        # Filter by type, as loading each annotation walks the page's list, and drawings can have thousands.
-        (a.rect.x0, a.rect.x1, (a.rect.y0 + a.rect.y1) / 2)
-        for a in page.annots(types=[pymupdf.PDF_ANNOT_STRIKE_OUT]) or []
-    )
-    return lines
 
 
 def wordlike(word):
@@ -125,7 +126,7 @@ def wordlike(word):
 
 def struck_text(page):
     """Return the page's text with struck-through words wrapped in "[skreślono: …]", or None if none are struck."""
-    if max(page.rect.width, page.rect.height) > DRAWING_POINTS or not (lines := strike_lines(page)):
+    if max(page.size) > DRAWING_POINTS or not (lines := page.strike_lines()):
         return None
 
     # A strike crosses the middle of a word; an underline sits below it.
@@ -136,56 +137,46 @@ def struck_text(page):
             for lx0, lx1, y in lines
         )
 
-    # Rotated text (e.g. levels on a drawing) is crossed by the drawing's horizontal lines, not struck through.
-    rotated = [
-        pymupdf.Rect(line["bbox"])
-        for block in page.get_text("dict")["blocks"]
-        for line in block.get("lines", [])
-        if abs(line["dir"][1]) > 0.1
-    ]
-
-    def upright(x0, y0, x1, y1):
-        centre = pymupdf.Point((x0 + x1) / 2, (y0 + y1) / 2)
-        return not any(centre in r for r in rotated)
-
-    words = page.get_text("words", sort=False)
-    flags = [upright(*w[:4]) and struck(*w[:4]) and wordlike(w[4]) for w in words]
+    page_words = page.words()
+    flags = [not rotated and struck(*box) and wordlike(word) for *box, word, _, rotated in page_words]
     if not any(flags):
         return None
     out, line, open_ = [], None, False
-    for w, flag in zip(words, flags, strict=True):
-        if line is not None and (w[5], w[6]) != line:
-            out.append("\n\n" if w[5] != line[0] else "\n")
+    for (*_, word, key, _), flag in zip(page_words, flags, strict=True):
+        if line is not None and key != line:
+            out.append("\n\n" if key[0] != line[0] else "\n")
         elif line is not None:
             out.append(" ")
         if flag and not open_:
             out.append("[skreślono: ")
         elif not flag and open_:
             out[-1:] = ["]", out[-1]]
-        out.append(w[4])
-        open_, line = flag, (w[5], w[6])
+        out.append(word)
+        open_, line = flag, key
     return "".join(out) + ("]" if open_ else "") + "\n"
 
 
-def convert_pdf(path, tmp, ocr_texts):
-    """Convert a PDF, OCR'ing pages without a text layer with ``ocr_texts``, unless it's ``None``."""
-    with pymupdf.open(path) as pdf:
-        layers = [page.get_text() for page in pdf]
-        big = [max(page.rect.width, page.rect.height) > DRAWING_POINTS for page in pdf]
+def convert_pdf(module, path, tmp, ocr_texts):
+    """Convert a PDF with a backend, OCR'ing pages without a text layer with ``ocr_texts``, unless it's ``None``."""
+    with module.open_pdf(path) as pdf:
+        pages = [pdf[i] for i in range(len(pdf))]
+        layers = [page.text() for page in pages]
+        big = [max(page.size) > DRAWING_POINTS for page in pages]
         # Every page without a text layer up to A3 is OCR'd, with no budget and no skip test: most such pages are scans
         # holding text, and tests for blanks and drawings also skipped faint scans and text drawn as outlines.
         wanted = [
             i
-            for i, (text, page) in enumerate(zip(layers, pdf, strict=True))
+            for i, (text, page) in enumerate(zip(layers, pages, strict=True))
             if ocr_texts
             and not big[i]
             and (
-                len(text.strip()) < MIN_PAGE_CHARS or (len(text.strip()) < THIN_LAYER_CHARS and covered_by_image(page))
+                len(text.strip()) < MIN_PAGE_CHARS
+                or (len(text.strip()) < THIN_LAYER_CHARS and page.covered_by_image())
             )
         ]
         ocr = ocr_texts(path, pdf, wanted, tmp) if ocr_texts else {}
-        pages, flags = [], []
-        for i, (layer, page) in enumerate(zip(layers, pdf, strict=True)):
+        texts, flags = [], []
+        for i, (layer, page) in enumerate(zip(layers, pages, strict=True)):
             text, flag = layer, ""
             if i in ocr and words(ocr[i]) >= MIN_OCR_WORDS and words(ocr[i]) > words(layer):
                 text, flag = ocr[i], "ocr"
@@ -193,14 +184,14 @@ def convert_pdf(path, tmp, ocr_texts):
                 flag = "drawing" if big[i] else "no text"
             else:
                 text = struck_text(page) or layer
-            pages.append(text)
+            texts.append(text)
             flags.append(flag)
-    return pages, flags
+    return texts, flags
 
 
-def convert_image(path, tmp, ocr_texts):
-    """Convert an image with ``ocr_texts``, unless it's ``None``."""
-    with pymupdf.open(path) as doc:
+def convert_image(module, path, tmp, ocr_texts):
+    """Convert an image with a backend and ``ocr_texts``, unless it's ``None``."""
+    with module.open_image(path) as doc:
         ocr = ocr_texts(path, doc, list(range(len(doc))), tmp) if ocr_texts else {}
         texts = [ocr.get(i, "") for i in range(len(doc))]
     return (

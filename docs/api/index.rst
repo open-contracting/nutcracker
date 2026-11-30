@@ -10,4 +10,7 @@ API reference
 .. automodule:: nutcracker.check
    :members: check
 
+.. automodule:: nutcracker.pdf
+   :members: backend, BACKENDS
+
 .. automodule:: nutcracker.exceptions

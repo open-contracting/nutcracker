@@ -10,9 +10,15 @@ Installation
 
 .. code-block:: bash
 
-   pip install opencontracting-nutcracker[pdf]
+   pip install opencontracting-nutcracker
 
-The ``pdf`` extra installs `PyMuPDF <https://pymupdf.readthedocs.io/>`__, which is needed to convert PDFs and images. PyMuPDF is licensed under the AGPL, so it is optional.
+PDFs and images are read with `pypdfium2 <https://pypdfium2.readthedocs.io/>`__ (BSD-3-Clause and Apache-2.0, a 4 MB wheel) and Pillow, or with `PyMuPDF <https://pymupdf.readthedocs.io/>`__ (AGPL or a commercial licence, a 69 MB wheel), which the ``pymupdf`` extra installs:
+
+.. code-block:: bash
+
+   pip install opencontracting-nutcracker[pymupdf]
+
+If PyMuPDF is installed, it's used, unless ``pdf_backend="pypdfium2"`` (``--pdf-backend pypdfium2`` on the command line) chooses pypdfium2. The two libraries' text differs on about 8% of pages (mostly spacing and order), so cached conversions are keyed by the library used.
 
 Nutcracker calls these command-line tools, if installed:
 
@@ -49,7 +55,7 @@ On Ubuntu 24.04 or Debian:
 
    sudo apt-get update
    sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar unrar
-   pip install opencontracting-nutcracker[pdf]
+   pip install opencontracting-nutcracker
 
 ``tesseract-ocr`` includes the orientation model. ``unrar`` is in Ubuntu's multiverse component (Debian's non-free). Ubuntu's own Python refuses ``pip install`` outside a virtual environment. On GitHub's Ubuntu runners, the ``apt-get install`` takes about 30 seconds.
 
@@ -60,7 +66,7 @@ On macOS, with `Homebrew <https://brew.sh>`__:
    brew install pandoc sevenzip tesseract unar
    brew install --cask libreoffice
    curl -sSfL -o "$(brew --prefix)/share/tessdata/pol.traineddata" https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/pol.traineddata
-   pip install opencontracting-nutcracker[pdf]
+   pip install opencontracting-nutcracker
 
 LibreOffice takes about 800 MB. Without it, ``textutil`` converts .doc, .rtf, .odt and .ods files (see above). Homebrew's ``tesseract-lang`` also installs the Polish model, with every other language. Ubuntu's ``tesseract-ocr-pol``, Homebrew's ``tesseract-lang`` and the ``curl`` command install the same model (tessdata_fast). Homebrew's ``rar`` cask, which includes unrar, is disabled; download unrar from `RARLAB <https://www.rarlab.com/download.htm>`__ instead, if wanted.
 
@@ -69,9 +75,9 @@ On Windows, with `Chocolatey <https://chocolatey.org>`__:
 .. code-block:: bash
 
    choco install 7zip pandoc
-   pip install opencontracting-nutcracker[pdf]
+   pip install opencontracting-nutcracker
 
-Windows is tested with 7-Zip, pandoc and PyMuPDF only. Tesseract's Windows installer lacks the Polish model, and The Unarchiver has no Windows command. Chocolatey's 7-Zip decompresses RAR archives itself.
+Windows is tested with 7-Zip, pandoc, PyMuPDF and pypdfium2 only. Tesseract's Windows installer lacks the Polish model, and The Unarchiver has no Windows command. Chocolatey's 7-Zip decompresses RAR archives itself.
 
 In a coding agent's cloud environment
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -95,9 +101,9 @@ Cloud environments for coding agents run Ubuntu, and allow ``apt-get`` and ``pip
             - run: |
                 sudo apt-get update
                 sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar unrar
-                pip install opencontracting-nutcracker[pdf]
+                pip install opencontracting-nutcracker
 
-Claude's code execution sandbox (used by the Claude API and by skills on claude.ai) can't run Nutcracker fully: it lacks PyMuPDF and Tesseract, and the API's sandbox has no internet access. It has 7-Zip and unrar, and Anthropic's own skills use LibreOffice and pandoc in it.
+Claude's code execution sandbox (used by the Claude API and by skills on claude.ai) can't run Nutcracker fully: it lacks Tesseract, and the API's sandbox has no internet access. It has pypdfium2, Pillow, 7-Zip and unrar, and Anthropic's own skills use LibreOffice and pandoc in it.
 
 Usage
 -----
@@ -122,7 +128,7 @@ Check which tools are installed, how each format is converted, and what fails wi
 
 With ``--json``, the report is JSON: ``tools`` (each tool's version, or ``null``), ``formats`` (the tools that convert each suffix, or ``null`` if it fails), ``problems`` and ``notes``. The exit status is 1 if anything fails. An agent's skill can run it first, and tell the user what to install.
 
-Run ``nutcracker --help`` for options. It describes the formats, the output's markers, the tools that formats need, exit statuses and caching, so that an agent can use the command from it alone. Without installing, run ``uvx --from opencontracting-nutcracker[pdf] nutcracker --help``.
+Run ``nutcracker --help`` for options. It describes the formats, the output's markers, the tools that formats need, exit statuses and caching, so that an agent can use the command from it alone. Without installing, run ``uvx --from opencontracting-nutcracker nutcracker --help``.
 
 The ``NUTCRACKER_CACHE_DIR`` and ``NUTCRACKER_OCR_DIR`` environment variables set the ``--cache-dir`` and ``--ocr-dir`` options, for example to point an agent's skill at a persistent folder. They don't affect the Python API.
 

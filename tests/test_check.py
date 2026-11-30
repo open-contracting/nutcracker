@@ -7,7 +7,7 @@ from nutcracker import check
 from nutcracker.__main__ import main
 
 NOTHING = dict.fromkeys(
-    ("nutcracker", "ocr", "pandoc", "7-zip", "unar", "textutil", "libreoffice", "pymupdf", "openpyxl", "xlrd")
+    ("nutcracker", "ocr", "pandoc", "7-zip", "unar", "textutil", "libreoffice", "pdf", "openpyxl", "xlrd")
 )
 
 
@@ -40,7 +40,7 @@ def test_nothing(installed):
 
 
 def test_linux(installed):
-    installed(**{"ocr": "v1", "pandoc": "3", "7-zip": "23", "unar": "1", "libreoffice": "24", "pymupdf": "2.1"})
+    installed(**{"ocr": "v1", "pandoc": "3", "7-zip": "23", "unar": "1", "libreoffice": "24", "pdf": "pymupdf 2.1"})
 
     result = check.check()
 
@@ -108,7 +108,7 @@ def test_command(installed):
 
 
 def test_command_text(installed):
-    installed(**{"ocr": "v1", "pandoc": "3", "7-zip": "26", "textutil": "26", "pymupdf": "2.1"}, rar=True)
+    installed(**{"ocr": "v1", "pandoc": "3", "7-zip": "26", "textutil": "26", "pdf": "pymupdf 2.1"}, rar=True)
 
     result = CliRunner().invoke(main, ["--check"])
 

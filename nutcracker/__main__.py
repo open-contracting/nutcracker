@@ -6,8 +6,9 @@ from pathlib import Path
 
 import click
 
-from nutcracker import Converter, render
+from nutcracker import Converter, pdf, render
 from nutcracker import check as checks
+from nutcracker.exceptions import ConversionError
 
 
 @click.command()
@@ -28,9 +29,16 @@ from nutcracker import check as checks
     show_envvar=True,
     help="Store OCR text here.",
 )
+@click.option(
+    "--pdf-backend",
+    type=click.Choice(list(pdf.BACKENDS)),
+    envvar="NUTCRACKER_PDF_BACKEND",
+    show_envvar=True,
+    help="Read PDFs and images with this library (default: the first installed, in this order).",
+)
 @click.option("--check", is_flag=True, help="Report the installed tools and how each format is converted, and exit.")
 @click.option("--json", "as_json", is_flag=True, help="With --check, report as JSON.")
-def main(file, parts, no_ocr, cache_dir, ocr_dir, check, as_json):
+def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, check, as_json):
     """
     Convert FILE to text, and print it.
 
@@ -61,10 +69,13 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, check, as_json):
     convert, so set both to avoid repeating the work.
     """  # noqa: D301 # click's \b (a backspace) stops it rewrapping a paragraph
     if check:
-        report(as_json)
+        report(as_json, pdf_backend)
     if file is None:
         raise click.UsageError("Missing argument 'FILE'.")
-    converter = Converter(cache_dir=cache_dir, ocr_dir=ocr_dir, ocr=not no_ocr)
+    try:
+        converter = Converter(cache_dir=cache_dir, ocr_dir=ocr_dir, ocr=not no_ocr, pdf_backend=pdf_backend)
+    except ConversionError as e:
+        raise click.UsageError(str(e)) from e
     data = converter.convert(file, parts)
     for item in data["items"]:
         header = f"# {item['member']}" if item["member"] else None
@@ -76,9 +87,9 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, check, as_json):
     sys.exit(1 if data["errors"] else 0)
 
 
-def report(as_json):
+def report(as_json, pdf_backend=None):
     """Print the tools found, how each format is converted, and the problems and notes, and exit."""
-    result = checks.check()
+    result = checks.check(pdf_backend)
     if as_json:
         click.echo(json.dumps(result, indent=2))
     else:
