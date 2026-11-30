@@ -70,12 +70,13 @@ def _utf16(function, *args):
     return bytes(buffer).decode("utf-16-le", "replace").rstrip("\x00")
 
 
-def _has_widget(page):
+def _has_text_annotation(page):
+    """Return whether a page has an annotation whose appearance can show text: a form field, free text or a stamp."""
     for i in range(raw.FPDFPage_GetAnnotCount(page.raw)):
         annot = raw.FPDFPage_GetAnnot(page.raw, i)
         subtype = raw.FPDFAnnot_GetSubtype(annot)
         raw.FPDFPage_CloseAnnot(annot)
-        if subtype == raw.FPDF_ANNOT_WIDGET:
+        if subtype in {raw.FPDF_ANNOT_WIDGET, raw.FPDF_ANNOT_FREETEXT, raw.FPDF_ANNOT_STAMP}:
             return True
     return False
 
@@ -84,14 +85,16 @@ class Page:
     """A page, with what :mod:`nutcracker.pdf` needs of it."""
 
     def __init__(self, pdf, index):
-        page = pdf[index]
-        # Form fields' appearances, like an e-signature's "Dokument podpisany przez …", are drawn but aren't in the
-        # page's text, unless flattened into its content. The flattened page must be loaded again.
-        if _has_widget(page):
-            raw.FPDFPage_Flatten(page.raw, raw.FLAT_NORMALDISPLAY)
-            page.close()
-            page = pdf[index]
-        self._page = page
+        self._page = pdf[index]
+        self._lines = None
+        # Annotations' appearances, like an e-signature's "Dokument podpisany przez …", are drawn but aren't in the
+        # page's text, unless flattened into its content. Their borders would then cross their text, so the strike
+        # lines are found first. The flattened page must be loaded again.
+        if _has_text_annotation(self._page):
+            self._lines = self.strike_lines()
+            raw.FPDFPage_Flatten(self._page.raw, raw.FLAT_NORMALDISPLAY)
+            self._page.close()
+            self._page = pdf[index]
 
     @property
     def size(self):
@@ -200,6 +203,8 @@ class Page:
 
     def strike_lines(self):
         """Return (x0, x1, y) of each horizontal line or hairline drawn, and of each strike-out annotation."""
+        if self._lines is not None:
+            return self._lines
         _, height = self.size
         lines = []
         x, y = ctypes.c_float(), ctypes.c_float()

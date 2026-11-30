@@ -194,6 +194,43 @@ def test_pdf_form_field(tmp_path, pdf_backend):
     assert data["items"][0]["pages"] == ["Wykonawca dostarczy dokumenty.\nDokument podpisany przez Jan Kowalski\n"]
 
 
+def test_pdf_free_text(tmp_path, pdf_backend):
+    path = tmp_path / "a.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), "Wykonawca dostarczy dokumenty.", fontname="helv", fontsize=12)
+        page.add_freetext_annot(pymupdf.Rect(72, 200, 400, 230), "Dokumentacja archiwalna", fontsize=12)
+        doc.save(path)
+
+    data = Converter(ocr=False, pdf_backend=pdf_backend).convert(path)
+
+    assert data["items"][0]["pages"] == ["Wykonawca dostarczy dokumenty.\nDokumentacja archiwalna\n"]
+
+
+def test_pdf_actual_text(tmp_path):
+    path = tmp_path / "a.pdf"
+    # A tagged page that draws its text as a shape and keeps it as a structure element's ActualText, like Word's PDFs
+    # that draw text as images.
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((72, 72), "Strona 1", fontname="helv", fontsize=12)
+        contents = page.get_contents()[0]
+        doc.update_stream(contents, doc.xref_stream(contents) + b"\n/P <</MCID 0>> BDC 0 g 72 100 200 12 re f EMC\n")
+        root, element, parents = doc.get_new_xref(), doc.get_new_xref(), doc.get_new_xref()
+        actual = "/ActualText (Wykonawca dostarczy dokumenty.)"
+        doc.update_object(element, f"<</Type/StructElem/S/P/P {root} 0 R/Pg {page.xref} 0 R/K 0{actual}>>")
+        doc.update_object(parents, f"<</Nums [0 [{element} 0 R]]>>")
+        doc.update_object(root, f"<</Type/StructTreeRoot/K [{element} 0 R]/ParentTree {parents} 0 R>>")
+        doc.xref_set_key(doc.pdf_catalog(), "StructTreeRoot", f"{root} 0 R")
+        doc.xref_set_key(doc.pdf_catalog(), "MarkInfo", "<</Marked true>>")
+        doc.xref_set_key(page.xref, "StructParents", "0")
+        doc.save(path)
+
+    data = Converter(ocr=False, pdf_backend="pypdfium2").convert(path)
+
+    assert data["items"][0]["pages"] == ["Strona 1\nWykonawca dostarczy dokumenty.\n"]
+
+
 def test_pdf_drawing(tmp_path, pdf_backend):
     path = tmp_path / "a.pdf"
     with pymupdf.open() as doc:
