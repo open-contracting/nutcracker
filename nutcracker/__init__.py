@@ -141,7 +141,7 @@ def package_version(name):
 
 
 def pdf_backend(name=None):
-    """Return a PDF backend's module, by name, or the first one installed, or ``None`` if it isn't installed."""
+    """Return a PDF backend's module, by name (default: pypdfium2), or ``None`` if it isn't installed."""
     try:
         return pdf.backend(name)
     except ConversionError:
@@ -168,7 +168,7 @@ def tools(ocr, pdf_backend_name=None):
     Return the output version, and the versions of the tools and libraries that shape the output.
 
     :param ocr: whether pages are OCR'd
-    :param pdf_backend_name: the PDF backend's name (default: the first installed)
+    :param pdf_backend_name: the PDF backend's name (default: pypdfium2)
     """
     # unrar is listed only if installed, so that the keys of conversions without it don't depend on it.
     unrar = first_line(["unrar"]) if which("unrar") else None
@@ -215,8 +215,7 @@ class Converter:
     :param ocr_queue_dir: if set, the pages missing from the OCR store aren't OCR'd. Instead, their files are copied
         to this directory, named by digest, and ``(path, page indexes)`` is appended to :attr:`ocr_queue`. Use
         :meth:`ocr_pages` and :meth:`save_ocr` to OCR them in parallel, then convert the files again.
-    :param pdf_backend: the library that reads PDFs and images: ``"pymupdf"`` or ``"pypdfium2"`` (default: the first
-        installed, in that order)
+    :param pdf_backend: the library that reads PDFs and images: ``"pypdfium2"`` (default) or ``"pymupdf"``
     :raises ConversionError: if the chosen PDF backend isn't installed
     """
 

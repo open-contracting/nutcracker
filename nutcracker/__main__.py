@@ -34,7 +34,7 @@ from nutcracker.exceptions import ConversionError
     type=click.Choice(list(pdf.BACKENDS)),
     envvar="NUTCRACKER_PDF_BACKEND",
     show_envvar=True,
-    help="Read PDFs and images with this library (default: the first installed, in this order).",
+    help="Read PDFs and images with this library (default: pypdfium2).",
 )
 @click.option("--check", is_flag=True, help="Report the installed tools and how each format is converted, and exit.")
 @click.option("--json", "as_json", is_flag=True, help="With --check, report as JSON.")

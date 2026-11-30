@@ -130,7 +130,8 @@ def test_error_name_on_disk(tmp_path):
     path = tmp_path / "001__a.pdf"
     path.write_bytes(b"")
 
-    data = Converter().convert(path, names={path: "a.pdf"})
+    # PyMuPDF's error message has the path.
+    data = Converter(pdf_backend="pymupdf").convert(path, names={path: "a.pdf"})
 
     assert data["errors"] == ["001__a.pdf: EmptyFileError: Cannot open empty file: filename='001__a.pdf'."]
 
@@ -140,7 +141,8 @@ def test_error_without_temporary_path(tmp_path):
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("dir/empty.pdf", b"")
 
-    data = Converter(tmp_dir=tmp_path / "tmp").convert(path)
+    # PyMuPDF's error message has the path.
+    data = Converter(tmp_dir=tmp_path / "tmp", pdf_backend="pymupdf").convert(path)
 
     assert data["errors"] == ["dir/empty.pdf: EmptyFileError: Cannot open empty file: filename='dir/empty.pdf'."]
 
@@ -258,20 +260,18 @@ def test_pdf_without_backends(tmp_path, without_backends):
     data = Converter().convert(path)
 
     assert data["errors"] == [
-        (
-            "a.pdf: ConversionError: pypdfium2 or PyMuPDF is needed to convert PDFs and images: "
-            "pip install pypdfium2 pillow"
-        )
+        "a.pdf: ConversionError: The pypdfium2 PDF backend isn't installed: pip install pypdfium2 pillow"
     ]
 
 
 def test_pdf_backend_not_installed(without_backends):
-    with pytest.raises(ConversionError, match=r"^The pymupdf PDF backend isn't installed: pip install pymupdf$"):
+    message = r"^The pymupdf PDF backend isn't installed: pip install opencontracting-nutcracker\[pymupdf\]$"
+    with pytest.raises(ConversionError, match=message):
         Converter(pdf_backend="pymupdf")
 
 
 def test_pdf_backend_unknown():
-    with pytest.raises(ConversionError, match=r"^Unknown PDF backend 'fitz': choose from pymupdf, pypdfium2$"):
+    with pytest.raises(ConversionError, match=r"^Unknown PDF backend 'fitz': choose from pypdfium2, pymupdf$"):
         Converter(pdf_backend="fitz")
 
 

@@ -23,30 +23,32 @@ DRAWING_POINTS = 1300
 # 1: Tesseract with the Polish model, 300 dpi greyscale, both readings when orientation detection suggests a rotation.
 OCR_VERSION = 1
 
-#: The PDF backends, by name, in the order of preference when none is chosen.
-BACKENDS = {"pymupdf": "nutcracker.pdf_mupdf", "pypdfium2": "nutcracker.pdf_pdfium"}
-#: The Python packages that each backend needs.
-REQUIREMENTS = {"pymupdf": {"pymupdf"}, "pypdfium2": {"pypdfium2", "PIL"}}
+#: The PDF backends, by name. pypdfium2 is the default; PyMuPDF must be chosen.
+BACKENDS = {"pypdfium2": "nutcracker.pdf_pdfium", "pymupdf": "nutcracker.pdf_mupdf"}
+#: The Python packages that each backend needs, and how to install them.
+REQUIREMENTS = {
+    "pypdfium2": ({"pypdfium2", "PIL"}, "pip install pypdfium2 pillow"),
+    "pymupdf": ({"pymupdf"}, "pip install opencontracting-nutcracker[pymupdf]"),
+}
 
 
 @functools.cache
 def backend(name=None):
     """
-    Return a PDF backend's module, by name, or the first one installed.
+    Return a PDF backend's module, by name (default: pypdfium2).
 
-    :raises ConversionError: if the named backend, or every backend, isn't installed
+    :raises ConversionError: if the backend is unknown or isn't installed
     """
-    for candidate in [name] if name else BACKENDS:
-        if candidate not in BACKENDS:
-            raise ConversionError(f"Unknown PDF backend {candidate!r}: choose from {', '.join(BACKENDS)}")
-        try:
-            return importlib.import_module(BACKENDS[candidate])
-        except ModuleNotFoundError as e:
-            if e.name not in REQUIREMENTS[candidate]:
-                raise
-    if name:
-        raise ConversionError(f"The {name} PDF backend isn't installed: pip install {name}")
-    raise ConversionError("pypdfium2 or PyMuPDF is needed to convert PDFs and images: pip install pypdfium2 pillow")
+    name = name or "pypdfium2"
+    if name not in BACKENDS:
+        raise ConversionError(f"Unknown PDF backend {name!r}: choose from {', '.join(BACKENDS)}")
+    try:
+        return importlib.import_module(BACKENDS[name])
+    except ModuleNotFoundError as e:
+        packages, command = REQUIREMENTS[name]
+        if e.name not in packages:
+            raise
+        raise ConversionError(f"The {name} PDF backend isn't installed: {command}") from e
 
 
 def open_document(module, path):

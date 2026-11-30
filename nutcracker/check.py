@@ -1,6 +1,6 @@
 """Report the tools that are installed, and how each format is converted with them."""
 
-from nutcracker import OUTPUT_VERSION, archive, textutil_version, tools
+from nutcracker import OUTPUT_VERSION, archive, pdf, textutil_version, tools
 from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES
 
 
@@ -11,7 +11,7 @@ def check(pdf_backend=None):
     :returns: a dict with ``output_version``; ``tools``, the version of each tool, or ``None`` if not installed;
         ``formats``, the tools that convert each format, or ``None`` if it fails; ``problems``, what fails; and
         ``notes``, what converts differently than on other platforms
-    :param pdf_backend: the PDF backend's name (default: the first installed)
+    :param pdf_backend: the PDF backend's name (default: pypdfium2)
     """
     found = {key: value for key, value in tools(ocr=True, pdf_backend_name=pdf_backend).items() if key != "nutcracker"}
     found.setdefault("unrar", None)
@@ -63,11 +63,9 @@ def check(pdf_backend=None):
 
     problems = []
     if not reader:
+        name = pdf_backend or "pypdfium2"
         problems.append(
-            f"The {pdf_backend} PDF backend isn't installed, so PDFs and images fail."
-            if pdf_backend
-            else "Neither pypdfium2 nor PyMuPDF is installed, so PDFs and images fail. "
-            "Run: pip install pypdfium2 pillow"
+            f"The {name} PDF backend isn't installed, so PDFs and images fail. Run: {pdf.REQUIREMENTS[name][1]}"
         )
     if not has["ocr"]:
         problems.append(

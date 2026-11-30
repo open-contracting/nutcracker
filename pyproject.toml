@@ -32,10 +32,6 @@ dependencies = [
 pymupdf = [
     "pymupdf",
 ]
-# The pymupdf extra's earlier name.
-pdf = [
-    "pymupdf",
-]
 test = [
     "coverage",
     "pytest",
