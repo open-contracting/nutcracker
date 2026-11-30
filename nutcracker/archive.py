@@ -129,7 +129,8 @@ def list_7z(entry):
     :returns: a list of ``(name, size, name as listed, CRC)``, with names repaired by :func:`member_title`, and a
         description of 7-Zip's exit status
     """
-    result = run([seven_zip(), "l", "-ba", "-slt", "-pnone", str(entry)])
+    # On Windows, 7-Zip writes in the console's code page unless told to use UTF-8.
+    result = run([seven_zip(), "l", "-ba", "-slt", "-sccUTF-8", "-pnone", str(entry)])
     members, block = [], {}
     for line in [*result.stdout.decode("utf-8", "replace").splitlines(), ""]:
         if not line.strip():
@@ -210,7 +211,7 @@ def extract_members(entry, out, state, prefix, split):
     listfile = out / ".members"
     listfile.write_text("\n".join(raw for _, raw in wanted), encoding="utf-8")
     target = out / ".x"
-    command = [seven_zip(), "x", "-y", "-bd", "-pnone", "-spd", f"-o{target}", str(entry), f"@{listfile}"]
+    command = [seven_zip(), "x", "-y", "-bd", "-pnone", "-spd", "-scsUTF-8", f"-o{target}", str(entry), f"@{listfile}"]
     result = run(command, timeout=1800)
     if result.returncode:
         # Some 7-Zip builds, like Homebrew's and Debian's, list RAR archives but can't decompress them.
