@@ -4,7 +4,7 @@ Changelog
 0.0.4 (Unreleased)
 ------------------
 
--  On Windows, members of 7z and RAR archives with non-ASCII names are converted, instead of skipped. 7-Zip lists them in UTF-8, instead of the console's code page.
+-  On Windows, members of 7z and RAR archives with non-ASCII names are converted, instead of skipped. 7-Zip lists them in UTF-8, instead of the console's code page. Their names have forward slashes, like on other platforms.
 
 0.0.3 (2026-11-29)
 ------------------

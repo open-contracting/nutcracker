@@ -1,5 +1,6 @@
 """Extract the members of archives, including split and nested archives, and repair their names."""
 
+import os
 import re
 import shutil
 import struct
@@ -136,7 +137,9 @@ def list_7z(entry):
         if not line.strip():
             if block.get("Path") and block.get("Folder") != "+":
                 path = block["Path"]
-                members.append((member_title(path), int(block.get("Size") or 0), path, block.get("CRC") or ""))
+                # On Windows, 7-Zip separates folders with backslashes.
+                title = member_title(path.replace(os.sep, "/"))
+                members.append((title, int(block.get("Size") or 0), path, block.get("CRC") or ""))
             block = {}
         elif " = " in line:
             key, value = line.split(" = ", 1)
