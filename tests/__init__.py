@@ -10,6 +10,21 @@ W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 requires_pandoc = pytest.mark.skipif(not shutil.which("pandoc"), reason="pandoc is not installed")
 requires_7zip = pytest.mark.skipif(not shutil.which(archive.seven_zip()), reason="7-Zip is not installed")
+
+
+def can_decompress_rar():
+    if shutil.which("unar"):
+        return True
+    if not shutil.which(archive.seven_zip()):
+        return False
+    result = subprocess.run([archive.seven_zip(), "i"], capture_output=True, text=True, check=False)
+    return "Rar5" in result.stdout.partition("Codecs:")[2]
+
+
+requires_rar = pytest.mark.skipif(
+    not shutil.which(archive.seven_zip()) or not can_decompress_rar(),
+    reason="7-Zip, or a RAR decompressor (7-Zip's RAR codecs or The Unarchiver), is not installed",
+)
 requires_word = pytest.mark.skipif(
     not any(shutil.which(command) for command in ("textutil", "soffice", "libreoffice")),
     reason="textutil and LibreOffice are not installed",

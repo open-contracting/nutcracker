@@ -1,3 +1,4 @@
+import base64
 import io
 import struct
 import subprocess
@@ -9,7 +10,7 @@ import pytest
 
 from nutcracker import Converter
 from nutcracker.archive import list_7z, member_title, safe_member, seven_zip, zip_listing, zip_name
-from tests import requires_7zip
+from tests import requires_7zip, requires_rar
 
 
 def zip_bytes(members):
@@ -179,6 +180,31 @@ def test_split_7z(tmp_path):
     assert data["errors"] == []
     assert data["skipped"] == ["skip.dwg"]
     assert data["items"] == [{"member": "doc.txt", "pages": ["x" * 20000], "flags": [""]}]
+
+
+# A RAR5 archive, made by RAR 7.23 with -m3, of "Załączniki/Opis przedmiotu zamówienia.txt".
+RAR = base64.b64decode(
+    "UmFyIRoHAQDz4YLrCwEFBwAGAQGAgIAA4TBwRUoCAwuvAASqC6SDAjyBxFWAAwEsWmHFgsSFY3puaWtpL09waXMgcHJ6ZWRtaW90"
+    "dSB6YW3Ds3dpZW5pYS50eHQKAxMtzwxrvXSiH8O1LCQEQvpCiuwJkD70UEUOHwocbAGZs26M9A8yz1LF8nX/WQdMcEX3zsIqCYvA"
+    "Ief9OSQCAwsAAQDtgwGAAAEMWmHFgsSFY3puaWtpCgMTLc8Ma/75oB8dd1ZRAwUEAA=="
+)
+
+
+@requires_rar
+def test_rar(tmp_path):
+    path = tmp_path / "a.rar"
+    path.write_bytes(RAR)
+
+    data = Converter(tmp_dir=tmp_path / "tmp").convert(path)
+
+    assert data["errors"] == []
+    assert data["items"] == [
+        {
+            "member": "Załączniki/Opis przedmiotu zamówienia.txt",
+            "pages": ["Zamawiający wymaga dostawy. " * 50],
+            "flags": [""],
+        }
+    ]
 
 
 @pytest.mark.parametrize(

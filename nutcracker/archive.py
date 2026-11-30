@@ -213,7 +213,7 @@ def extract_members(entry, out, state, prefix, split):
     command = [seven_zip(), "x", "-y", "-bd", "-pnone", "-spd", f"-o{target}", str(entry), f"@{listfile}"]
     result = run(command, timeout=1800)
     if result.returncode:
-        # 7-Zip can't decompress RAR 7's compression method; The Unarchiver can.
+        # Some 7-Zip builds, like Homebrew's and Debian's, list RAR archives but can't decompress them.
         try:
             fallback = run(["unar", "-q", "-f", "-D", "-p", "none", "-o", str(target), str(entry)], timeout=1800)
             unar = f"unar exit {fallback.returncode}" if fallback.returncode else None
