@@ -96,7 +96,7 @@ Cloud environments for coding agents run Ubuntu, and allow ``apt-get`` and ``pip
                 sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar unrar
                 pip install opencontracting-nutcracker[pdf]
 
-Claude's code execution sandbox (used by the Claude API and by skills on claude.ai) can't run Nutcracker fully: it has 7-Zip and unrar, but not PyMuPDF, Tesseract, LibreOffice or pandoc, and the API's sandbox has no internet access.
+Claude's code execution sandbox (used by the Claude API and by skills on claude.ai) can't run Nutcracker fully: it lacks PyMuPDF and Tesseract, and the API's sandbox has no internet access. It has 7-Zip and unrar, and Anthropic's own skills use LibreOffice and pandoc in it.
 
 Usage
 -----
