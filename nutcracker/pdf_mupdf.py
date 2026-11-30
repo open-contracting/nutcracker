@@ -59,18 +59,17 @@ class Page:
         return self._page.get_text()
 
     def words(self):
-        """Return (x0, y0, x1, y1, word, (block, line), rotated) for each word, with y down."""
+        """Return (x0, y0, x1, y1, word, (block, line), rotated, font size) for each word, with y down."""
+        lines = [line for block in self._page.get_text("dict")["blocks"] for line in block.get("lines", [])]
         # Rotated text (e.g. levels on a drawing) is crossed by the drawing's horizontal lines, not struck through.
-        rotated = [
-            pymupdf.Rect(line["bbox"])
-            for block in self._page.get_text("dict")["blocks"]
-            for line in block.get("lines", [])
-            if abs(line["dir"][1]) > 0.1
-        ]
-        return [
-            (*w[:5], (w[5], w[6]), any(pymupdf.Point((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) in r for r in rotated))
-            for w in self._page.get_text("words", sort=False)
-        ]
+        rotated = [pymupdf.Rect(line["bbox"]) for line in lines if abs(line["dir"][1]) > 0.1]
+        spans = [(pymupdf.Rect(span["bbox"]), span["size"]) for line in lines for span in line["spans"]]
+        out = []
+        for w in self._page.get_text("words", sort=False):
+            centre = pymupdf.Point((w[0] + w[2]) / 2, (w[1] + w[3]) / 2)
+            size = next((size for rect, size in spans if centre in rect), 0)
+            out.append((*w[:5], (w[5], w[6]), any(centre in r for r in rotated), size))
+        return out
 
     def strike_lines(self):
         """Return (x0, x1, y) of each horizontal line or hairline drawn, and of each strike-out annotation."""

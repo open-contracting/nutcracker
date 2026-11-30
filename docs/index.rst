@@ -18,7 +18,7 @@ PDFs and images are read with `pypdfium2 <https://pypdfium2.readthedocs.io/>`__ 
 
    pip install opencontracting-nutcracker[pymupdf]
 
-pypdfium2 is used, unless ``pdf_backend="pymupdf"`` (``--pdf-backend pymupdf`` on the command line) chooses PyMuPDF. The two libraries' text differs on about 8% of pages (mostly spacing and order), so cached conversions are keyed by the library used.
+pypdfium2 is used, unless ``pdf_backend="pymupdf"`` (``--pdf-backend pymupdf`` on the command line) chooses PyMuPDF. The two libraries' words differ on about 9% of pages, by little (under 0.2% of pages are less than 90% alike): mostly spacing, and the order of text on the same line, like a link drawn apart from its sentence. So cached conversions are keyed by the library used.
 
 Nutcracker calls these command-line tools, if installed:
 

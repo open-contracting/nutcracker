@@ -18,7 +18,7 @@ Added
 Changed
 ~~~~~~~
 
--  **Breaking:** PDFs and images are read with pypdfium2 and Pillow, which are now dependencies, instead of PyMuPDF (AGPL or a commercial licence, a 69 MB wheel). Their text differs from PyMuPDF's on about 8% of pages, mostly in spacing and order: for example, a space after a superscript (``m2 "``), or a dash inside a word. Like PyMuPDF, pypdfium2 extracts the visible text of form fields, free-text annotations and stamps (like "Dokument podpisany przez …" in an e-signature box), and leaves out text off the page.
+-  **Breaking:** PDFs and images are read with pypdfium2 and Pillow, which are now dependencies, instead of PyMuPDF (AGPL or a commercial licence, a 69 MB wheel). Their words differ from PyMuPDF's on about 9% of pages, by little (under 0.2% of pages are less than 90% alike), mostly in spacing and in the order of text on the same line: for example, a space after a superscript (``m2 "``), or a dash inside a word. Like PyMuPDF, pypdfium2 extracts the visible text of form fields, free-text annotations and stamps (like "Dokument podpisany przez …" in an e-signature box), and leaves out text off the page.
 -  **Breaking:** .doc, .rtf, .odt and .ods files are converted with LibreOffice if installed, also on macOS, and with ``textutil`` only if not, so that the text is the same on every platform. Compared with LibreOffice's:
 
    -  ``textutil``'s text has Word's field codes, like ``PAGE \* MERGEFORMAT``, ``SHAPE \* MERGEFORMAT`` and ``HYPERLINK "https://…"``, and the page header on every page, like "Załącznik nr 9 do SWZ, znak: MWZ3.27.141.2023".
@@ -37,6 +37,7 @@ Fixed
 
 -  On Windows, members of 7z and RAR archives with non-ASCII names are converted, instead of skipped: 7-Zip lists them in UTF-8, instead of the console's code page. Their names have forward slashes, as on other platforms.
 -  PDF pages with thousands of annotations convert in a fraction of a second, instead of minutes: only strike-out annotations are loaded.
+-  A word whose box is over 3 times as tall as its font size (or, if that's unknown, as the page's median word) isn't marked as struck through, as the line that crosses it is likely a border or a grid line. Such boxes are wrong: for example, PyMuPDF measures some fonts' words as 5 lines tall, and a drawing's grid references (B, C, D, E, F down its edge) can be read as one word. A large heading's box is as tall as its font size, so a strike through it is still marked.
 
 0.0.3 (2026-11-29)
 ------------------

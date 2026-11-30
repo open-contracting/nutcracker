@@ -140,7 +140,7 @@ class Page:
         return re.sub(r"\n\s*\n+", "\n", "".join(parts)).strip()
 
     def words(self):
-        """Return (x0, y0, x1, y1, word, (0, line), rotated) for each word, with y down."""
+        """Return (x0, y0, x1, y1, word, (0, line), rotated, font size) for each word, with y down."""
         _, height = self.size
         textpage = self._page.get_textpage()
         out, current, line = [], [], 0
@@ -162,6 +162,7 @@ class Page:
                                 part,
                                 (0, line),
                                 any(c[5] for c in chars),
+                                max(c[6] for c in chars),
                             )
                         )
                 current.clear()
@@ -180,8 +181,20 @@ class Page:
             raw.FPDFText_GetLooseCharBox(textpage.raw, i, box)
             angle = raw.FPDFText_GetCharAngle(textpage.raw, i)
             rotated = angle >= 0 and abs(math.sin(angle)) > 0.1
+            # The font size is before scaling, which some PDFs use to size text (size 1, scaled by 5).
+            matrix = raw.FS_MATRIX()
+            raw.FPDFText_GetMatrix(textpage.raw, i, matrix)
+            size = raw.FPDFText_GetFontSize(textpage.raw, i) * math.hypot(matrix.c, matrix.d)
             current.append(
-                ("-" if ch == "\x02" else ch, box.left, box.right, height - box.top, height - box.bottom, rotated)
+                (
+                    "-" if ch == "\x02" else ch,
+                    box.left,
+                    box.right,
+                    height - box.top,
+                    height - box.bottom,
+                    rotated,
+                    size,
+                )
             )
             # PDFium marks a hyphen that breaks a word across lines as U+0002, and joins the halves.
             if ch == "\x02":
