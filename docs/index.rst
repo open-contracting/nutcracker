@@ -39,6 +39,8 @@ Without ``textutil`` or LibreOffice, .rtf and .odt files are converted with pand
 Installing the tools
 ~~~~~~~~~~~~~~~~~~~~
 
+After installing, ``nutcracker --check`` reports what's missing (see `Usage`_).
+
 On Ubuntu 24.04 or Debian:
 
 .. code-block:: bash
@@ -108,6 +110,14 @@ Or an archive's text, with a ``# member`` line before each member:
 .. code-block:: bash
 
    nutcracker path/to/archive.zip
+
+Check which tools are installed, how each format is converted, and what fails without the missing tools:
+
+.. code-block:: bash
+
+   nutcracker --check
+
+With ``--json``, the report is JSON: ``tools`` (each tool's version, or ``null``), ``formats`` (the tools that convert each suffix, or ``null`` if it fails), ``problems`` and ``notes``. The exit status is 1 if anything fails. An agent's skill can run it first, and tell the user what to install.
 
 Run ``nutcracker --help`` for options. The ``NUTCRACKER_CACHE_DIR`` and ``NUTCRACKER_OCR_DIR`` environment variables set the ``--cache-dir`` and ``--ocr-dir`` options, for example to point an agent's skill at a persistent folder. They don't affect the Python API.
 

@@ -1,0 +1,104 @@
+import json
+
+import pytest
+from click.testing import CliRunner
+
+from nutcracker import check
+from nutcracker.__main__ import main
+
+NOTHING = dict.fromkeys(
+    ("nutcracker", "ocr", "pandoc", "7-zip", "unar", "textutil", "libreoffice", "pymupdf", "openpyxl", "xlrd")
+)
+
+
+@pytest.fixture
+def installed(monkeypatch):
+    def setup(*, rar=False, **found):
+        monkeypatch.setattr(check, "tools", lambda **_: NOTHING | found)
+        monkeypatch.setattr(check.archive, "rar_codecs", lambda: rar)
+
+    return setup
+
+
+def test_nothing(installed):
+    installed()
+
+    result = check.check()
+
+    assert "nutcracker" not in result["tools"]
+    assert {suffix for suffix, converter in result["formats"].items() if converter} == {
+        ".txt",
+        ".xml",
+        ".xlsx",
+        ".xlsm",
+        ".xls",
+        ".zip",
+    }
+    assert len(result["problems"]) == 5
+    assert result["notes"] == []
+
+
+def test_linux(installed):
+    installed(**{"ocr": "v1", "pandoc": "3", "7-zip": "23", "unar": "1", "libreoffice": "24", "pymupdf": "2.1"})
+
+    result = check.check()
+
+    assert result["formats"][".doc"] == "libreoffice, pandoc"
+    assert result["formats"][".ods"] == "libreoffice, openpyxl"
+    assert result["formats"][".rar"] == "7-zip, unar"
+    assert result["formats"][".jpg"] == "pymupdf, tesseract"
+    assert result["problems"] == []
+    assert result["notes"] == ["LibreOffice converts .doc, .rtf, .odt and .ods files. textutil, on macOS, differs."]
+
+
+@pytest.mark.parametrize(
+    ("found", "rar", "expected"),
+    [
+        ({"7-zip": "26"}, True, "7-zip"),
+        ({"7-zip": "26", "unar": "1"}, False, "7-zip, unar"),
+        ({"7-zip": "26"}, False, None),
+        ({"unar": "1"}, False, None),
+    ],
+)
+def test_rar(installed, found, rar, expected):
+    installed(rar=rar, **found)
+
+    result = check.check()
+
+    assert result["formats"][".rar"] == expected
+    assert any("RAR" in problem or "7-Zip isn't" in problem for problem in result["problems"]) == (expected is None)
+
+
+def test_rtf_without_word_processor(installed):
+    installed(pandoc="3")
+
+    result = check.check()
+
+    assert result["formats"][".rtf"] == "pandoc"
+    assert result["formats"][".doc"] is None
+
+
+def test_command(installed):
+    installed()
+
+    result = CliRunner().invoke(main, ["--check", "--json"])
+
+    assert result.exit_code == 1
+    assert json.loads(result.stdout)["formats"][".pdf"] is None
+
+
+def test_command_text(installed):
+    installed(**{"ocr": "v1", "pandoc": "3", "7-zip": "26", "textutil": "26", "pymupdf": "2.1"}, rar=True)
+
+    result = CliRunner().invoke(main, ["--check"])
+
+    assert result.exit_code == 0
+    assert "  .doc: textutil\n" in result.stdout
+    assert "  unar: not installed\n" in result.stdout
+
+
+def test_command_without_file():
+    result = CliRunner().invoke(main, [])
+
+    assert result.exit_code == 2
+    assert "Missing argument 'FILE'." in result.stderr

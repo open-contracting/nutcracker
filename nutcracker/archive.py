@@ -28,6 +28,15 @@ def seven_zip():
     return which("7zz", "7z") or "7zz"
 
 
+def rar_codecs():
+    """Return whether 7-Zip can decompress RAR archives. Some builds, like Homebrew's and Debian's, can't."""
+    try:
+        result = run([seven_zip(), "i"], timeout=60)
+    except ConversionError:
+        return False
+    return b"Rar5" in result.stdout.partition(b"Codecs:")[2]
+
+
 def safe_member(name):
     """Return whether a member's name is relative, without ``..``, drive letters or control characters."""
     p = PurePosixPath(name.replace("\\", "/"))
