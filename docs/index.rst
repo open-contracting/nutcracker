@@ -31,12 +31,12 @@ Nutcracker calls these command-line tools, if installed:
      - RAR archives, if 7-Zip can't decompress them (Homebrew's and Ubuntu's 7-Zip have no RAR codecs)
    * - `The Unarchiver <https://theunarchiver.com/command-line>`__ (``unar``)
      - RAR archives, if neither 7-Zip nor unrar can decompress them
-   * - ``textutil`` (macOS)
-     - .doc, .rtf, .odt, .ods
    * - `LibreOffice <https://www.libreoffice.org>`__ (``soffice``)
-     - .doc, .rtf, .odt, .ods, without ``textutil``
+     - .doc, .rtf, .odt, .ods
+   * - ``textutil`` (macOS)
+     - .doc, .rtf, .odt, .ods, without LibreOffice
 
-Without ``textutil`` or LibreOffice, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. The output of ``textutil`` and of LibreOffice differ, so the same .doc file can yield different text on macOS and Linux.
+Without LibreOffice or ``textutil``, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. ``textutil``'s text differs from LibreOffice's: it has Word's field codes (like ``PAGE \* MERGEFORMAT``) and page headers, and tab-separated tables instead of pandoc's grid tables. Install LibreOffice on macOS, too, for the same text on every platform.
 
 Installing the tools
 ~~~~~~~~~~~~~~~~~~~~
@@ -58,10 +58,11 @@ On macOS, with `Homebrew <https://brew.sh>`__:
 .. code-block:: bash
 
    brew install pandoc sevenzip tesseract unar
+   brew install --cask libreoffice
    curl -sSfL -o "$(brew --prefix)/share/tessdata/pol.traineddata" https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/pol.traineddata
    pip install opencontracting-nutcracker[pdf]
 
-Homebrew's ``tesseract-lang`` also installs the Polish model, with every other language. Ubuntu's ``tesseract-ocr-pol``, Homebrew's ``tesseract-lang`` and the ``curl`` command install the same model (tessdata_fast). Homebrew's ``rar`` cask, which includes unrar, is disabled; download unrar from `RARLAB <https://www.rarlab.com/download.htm>`__ instead, if wanted.
+LibreOffice takes about 800 MB. Without it, ``textutil`` converts .doc, .rtf, .odt and .ods files (see above). Homebrew's ``tesseract-lang`` also installs the Polish model, with every other language. Ubuntu's ``tesseract-ocr-pol``, Homebrew's ``tesseract-lang`` and the ``curl`` command install the same model (tessdata_fast). Homebrew's ``rar`` cask, which includes unrar, is disabled; download unrar from `RARLAB <https://www.rarlab.com/download.htm>`__ instead, if wanted.
 
 On Windows, with `Chocolatey <https://chocolatey.org>`__:
 
@@ -150,7 +151,7 @@ Images
 Word (.docx, .docm)
   Converted by pandoc, after list numbers are made literal (as Word displays them) and struck-through text is wrapped in ``[skreślono: …]``.
 Word (.doc), RTF, OpenDocument text (.odt)
-  Converted by ``textutil``, unless it has struck-through text, in which case it is converted to .docx first.
+  Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first.
 Spreadsheets (.xlsx, .xlsm, .xls, .ods)
   One page per sheet, with tab-separated cells. Runs of identical rows are collapsed, and sheets are truncated after 5,000 rows.
 XML

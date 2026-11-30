@@ -350,15 +350,16 @@ def convert_docx(path, tmp):
 
 def convert_word(path, tmp, fallback=None, portable=None):
     """
-    Convert a .doc, .rtf or .odt file; one with struck-through text goes through docx, to mark it.
+    Convert a .doc, .rtf or .odt file through docx with LibreOffice, else with textutil (macOS), else ``portable``.
 
-    ``fallback`` converts a file without struck-through text, instead of textutil. Without textutil (macOS), the file
-    goes through docx with LibreOffice, or else ``portable`` converts it.
+    With textutil, a file with struck-through text goes through docx, to mark it, and ``fallback`` converts a file
+    without, instead of textutil.
     """
-    if not which("textutil"):
-        if portable and not which("soffice", "libreoffice"):
-            return portable()
+    # LibreOffice is preferred, as it runs on every platform, and textutil's text has Word's field codes.
+    if which("soffice", "libreoffice") or not (which("textutil") or portable):
         return convert_docx(convert_libreoffice(path, tmp, "docx"), tmp)
+    if not which("textutil"):
+        return portable()
     html = run(["textutil", "-convert", "html", "-stdout", str(path)])
     if b"line-through" in html.stdout:
         docx = tmp / f"{path.stem}.docx"

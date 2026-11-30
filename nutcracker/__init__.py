@@ -29,7 +29,7 @@ except ModuleNotFoundError as e:  # the "pdf" extra isn't installed
 __all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "render"]
 
 # Increment if the same input can give different output, to invalidate cached conversions.
-OUTPUT_VERSION = 2
+OUTPUT_VERSION = 3
 
 # Counted after collapsing repeated rows. Sheets longer than this are data (traffic counts, address lists), and the
 # marker gives the total.
@@ -97,7 +97,7 @@ def convert_xls(path):
 
 
 def convert_ods(path, tmp):
-    if which("textutil"):
+    if which("textutil") and not which("soffice", "libreoffice"):
         return word.convert_textutil(path)
     return convert_xlsx(word.convert_libreoffice(path, tmp, "xlsx"))
 

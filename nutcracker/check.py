@@ -17,11 +17,11 @@ def check():
     has = {key: value is not None for key, value in found.items()}
     rar = has["7-zip"] and archive.rar_codecs()
 
-    if has["textutil"]:
-        doc = rtf = ods = "textutil"
-    elif has["libreoffice"]:
+    if has["libreoffice"]:
         doc = rtf = "libreoffice, pandoc" if has["pandoc"] else None
         ods = "libreoffice, openpyxl"
+    elif has["textutil"]:
+        doc = rtf = ods = "textutil"
     else:
         doc = ods = None
         rtf = "pandoc" if has["pandoc"] else None
@@ -80,13 +80,14 @@ def check():
         )
     if not has["textutil"] and not has["libreoffice"]:
         problems.append("Neither textutil nor LibreOffice is installed, so .doc and .ods files fail.")
-    elif not has["textutil"] and not has["pandoc"]:
+    elif has["libreoffice"] and not has["pandoc"]:
         problems.append("LibreOffice converts .doc, .rtf and .odt files to .docx for pandoc, which isn't installed.")
 
     notes = []
-    if has["textutil"]:
-        notes.append("textutil converts .doc, .rtf, .odt and .ods files. LibreOffice, on other platforms, differs.")
-    elif has["libreoffice"]:
-        notes.append("LibreOffice converts .doc, .rtf, .odt and .ods files. textutil, on macOS, differs.")
+    if has["textutil"] and not has["libreoffice"]:
+        notes.append(
+            "textutil converts .doc, .rtf, .odt and .ods files, as LibreOffice isn't installed. Its text differs from "
+            "LibreOffice's, which is used where installed."
+        )
 
     return {"output_version": OUTPUT_VERSION, "tools": found, "formats": formats, "problems": problems, "notes": notes}

@@ -48,7 +48,7 @@ def test_linux(installed):
     assert result["formats"][".rar"] == "7-zip, unar"
     assert result["formats"][".jpg"] == "pymupdf, tesseract"
     assert result["problems"] == []
-    assert result["notes"] == ["LibreOffice converts .doc, .rtf, .odt and .ods files. textutil, on macOS, differs."]
+    assert result["notes"] == []
 
 
 @pytest.mark.parametrize(
@@ -68,6 +68,24 @@ def test_rar(installed, found, rar, expected):
 
     assert result["formats"][".rar"] == expected
     assert any("RAR" in problem or "7-Zip isn't" in problem for problem in result["problems"]) == (expected is None)
+
+
+def test_libreoffice_before_textutil(installed):
+    installed(pandoc="3", textutil="26", libreoffice="26")
+
+    result = check.check()
+
+    assert result["formats"][".doc"] == "libreoffice, pandoc"
+    assert result["notes"] == []
+
+
+def test_textutil_without_libreoffice(installed):
+    installed(pandoc="3", textutil="26")
+
+    result = check.check()
+
+    assert result["formats"][".doc"] == "textutil"
+    assert len(result["notes"]) == 1
 
 
 def test_rtf_without_word_processor(installed):
