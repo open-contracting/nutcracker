@@ -13,8 +13,9 @@ requires_7zip = pytest.mark.skipif(not shutil.which(archive.seven_zip()), reason
 
 
 requires_rar = pytest.mark.skipif(
-    not shutil.which(archive.seven_zip()) or not (shutil.which("unar") or archive.rar_codecs()),
-    reason="7-Zip, or a RAR decompressor (7-Zip's RAR codecs or The Unarchiver), is not installed",
+    not shutil.which(archive.seven_zip())
+    or not (shutil.which("unrar") or shutil.which("unar") or archive.rar_codecs()),
+    reason="7-Zip, or a RAR decompressor (7-Zip's RAR codecs, unrar or The Unarchiver), is not installed",
 )
 requires_word = pytest.mark.skipif(
     not any(shutil.which(command) for command in ("textutil", "soffice", "libreoffice")),

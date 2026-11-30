@@ -8,8 +8,9 @@ import zlib
 
 import pytest
 
-from nutcracker import Converter
+from nutcracker import Converter, archive
 from nutcracker.archive import list_7z, member_title, safe_member, seven_zip, zip_listing, zip_name
+from nutcracker.exceptions import ConversionError
 from tests import requires_7zip, requires_rar
 
 
@@ -205,6 +206,29 @@ def test_rar(tmp_path):
             "flags": [""],
         }
     ]
+
+
+@requires_7zip
+def test_rar_fallbacks_fail(tmp_path, monkeypatch):
+    path = tmp_path / "a.rar"
+    path.write_bytes(RAR)
+    run = archive.run
+
+    def failing(args, **kwargs):
+        if args[0] == "unar":
+            raise ConversionError("unar is not installed")
+        if args[0] == "unrar" or args[1] == "x":
+            return subprocess.CompletedProcess(args, 2)
+        return run(args, **kwargs)
+
+    which = archive.which
+    monkeypatch.setattr(archive, "run", failing)
+    monkeypatch.setattr(archive, "which", lambda *commands: "unrar" if commands == ("unrar",) else which(*commands))
+
+    data = Converter(tmp_dir=tmp_path / "tmp").convert(path)
+
+    assert data["items"] == []
+    assert data["errors"] == ["a.rar: 7zz exit 2, unrar exit 2, unar is not installed"]
 
 
 @pytest.mark.parametrize(

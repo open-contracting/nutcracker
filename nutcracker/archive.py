@@ -226,14 +226,24 @@ def extract_members(entry, out, state, prefix, split):
     command = [seven_zip(), "x", "-y", "-bd", "-pnone", "-spd", "-scsUTF-8", f"-o{target}", str(entry), f"@{listfile}"]
     result = run(command, timeout=1800)
     if result.returncode:
-        # Some 7-Zip builds, like Homebrew's and Debian's, list RAR archives but can't decompress them.
-        try:
-            fallback = run(["unar", "-q", "-f", "-D", "-p", "none", "-o", str(target), str(entry)], timeout=1800)
-            unar = f"unar exit {fallback.returncode}" if fallback.returncode else None
-        except ConversionError as e:
-            unar = str(e)
-        if unar:
-            state["errors"].append(f"{prefix or entry.name}: 7zz exit {result.returncode}, {unar}")
+        # Some 7-Zip builds, like Homebrew's and Debian's, list RAR archives but can't decompress them. RARLAB's unrar
+        # names files as 7-Zip lists them. The Unarchiver decomposes accented letters (NFD), which only a file system
+        # that ignores normalization, like APFS, matches.
+        errors = [f"7zz exit {result.returncode}"]
+        fallbacks = [["unar", "-q", "-f", "-D", "-p", "none", "-o", str(target), str(entry)]]
+        if which("unrar"):
+            fallbacks.insert(0, ["unrar", "x", "-y", "-o+", "-p-", "-idq", str(entry), f"{target}{os.sep}"])
+        for fallback in fallbacks:
+            try:
+                returncode = run(fallback, timeout=1800).returncode
+            except ConversionError as e:
+                errors.append(str(e))
+                continue
+            if not returncode:
+                break
+            errors.append(f"{fallback[0]} exit {returncode}")
+        else:
+            state["errors"].append(f"{prefix or entry.name}: {', '.join(errors)}")
     pairs = []
     root = target.resolve()
     for n, (name, raw) in enumerate(wanted):

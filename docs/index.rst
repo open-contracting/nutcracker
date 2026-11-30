@@ -27,8 +27,10 @@ Nutcracker calls these command-line tools, if installed:
      - PDF pages without a text layer, and images
    * - `7-Zip <https://www.7-zip.org>`__ (``7zz`` or ``7z``)
      - .7z, .rar, split archives, and ZIPs that Python can't read
-   * - `The Unarchiver <https://theunarchiver.com/command-line>`__ (``unar``)
+   * - `unrar <https://www.rarlab.com/rar_add.htm>`__ (RARLAB's)
      - RAR archives, if 7-Zip can't decompress them (Homebrew's and Ubuntu's 7-Zip have no RAR codecs)
+   * - `The Unarchiver <https://theunarchiver.com/command-line>`__ (``unar``)
+     - RAR archives, if neither 7-Zip nor unrar can decompress them
    * - ``textutil`` (macOS)
      - .doc, .rtf, .odt, .ods
    * - `LibreOffice <https://www.libreoffice.org>`__ (``soffice``)
@@ -46,10 +48,10 @@ On Ubuntu 24.04 or Debian:
 .. code-block:: bash
 
    sudo apt-get update
-   sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar
+   sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar unrar
    pip install opencontracting-nutcracker[pdf]
 
-``tesseract-ocr`` includes the orientation model. Ubuntu's own Python refuses ``pip install`` outside a virtual environment. On GitHub's Ubuntu runners, the ``apt-get install`` takes about 30 seconds.
+``tesseract-ocr`` includes the orientation model. ``unrar`` is in Ubuntu's multiverse component (Debian's non-free). Ubuntu's own Python refuses ``pip install`` outside a virtual environment. On GitHub's Ubuntu runners, the ``apt-get install`` takes about 30 seconds.
 
 On macOS, with `Homebrew <https://brew.sh>`__:
 
@@ -59,7 +61,7 @@ On macOS, with `Homebrew <https://brew.sh>`__:
    curl -sSfL -o "$(brew --prefix)/share/tessdata/pol.traineddata" https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/pol.traineddata
    pip install opencontracting-nutcracker[pdf]
 
-Homebrew's ``tesseract-lang`` also installs the Polish model, with every other language. Ubuntu's ``tesseract-ocr-pol``, Homebrew's ``tesseract-lang`` and the ``curl`` command install the same model (tessdata_fast).
+Homebrew's ``tesseract-lang`` also installs the Polish model, with every other language. Ubuntu's ``tesseract-ocr-pol``, Homebrew's ``tesseract-lang`` and the ``curl`` command install the same model (tessdata_fast). Homebrew's ``rar`` cask, which includes unrar, is disabled; download unrar from `RARLAB <https://www.rarlab.com/download.htm>`__ instead, if wanted.
 
 On Windows, with `Chocolatey <https://chocolatey.org>`__:
 
@@ -91,7 +93,7 @@ Cloud environments for coding agents run Ubuntu, and allow ``apt-get`` and ``pip
                 python-version: '3.14'
             - run: |
                 sudo apt-get update
-                sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar
+                sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar unrar
                 pip install opencontracting-nutcracker[pdf]
 
 Claude's code execution sandbox (used by the Claude API and by skills on claude.ai) can't run Nutcracker fully: it has 7-Zip and unrar, but not PyMuPDF, Tesseract, LibreOffice or pandoc, and the API's sandbox has no internet access.

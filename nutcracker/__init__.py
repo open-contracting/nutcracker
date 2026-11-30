@@ -158,7 +158,10 @@ def ocr_version():
 @functools.cache
 def tools(ocr):
     """Return the output version, and the versions of the tools and libraries that shape the output."""
+    # unrar is listed only if installed, so that the keys of conversions without it don't depend on it.
+    unrar = first_line(["unrar"]) if which("unrar") else None
     return {
+        **({"unrar": unrar} if unrar else {}),
         "nutcracker": OUTPUT_VERSION,
         "ocr": ocr_version() if ocr else None,
         "pandoc": first_line(["pandoc", "--version"]),

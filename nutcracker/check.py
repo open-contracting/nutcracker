@@ -13,6 +13,7 @@ def check():
         ``notes``, what converts differently than on other platforms
     """
     found = {key: value for key, value in tools(ocr=True).items() if key != "nutcracker"}
+    found.setdefault("unrar", None)
     has = {key: value is not None for key, value in found.items()}
     rar = has["7-zip"] and archive.rar_codecs()
 
@@ -46,7 +47,10 @@ def check():
         elif suffix == ".zip":
             converter = "python, 7-zip" if has["7-zip"] else "python"
         elif suffix == ".rar":
-            converter = "7-zip" if rar else "7-zip, unar" if has["7-zip"] and has["unar"] else None
+            if rar or not has["7-zip"]:
+                converter = "7-zip" if rar else None
+            else:
+                converter = "7-zip, unrar" if has["unrar"] else "7-zip, unar" if has["unar"] else None
         elif suffix in ARCHIVES:
             converter = "7-zip" if has["7-zip"] else None
         else:
@@ -69,9 +73,10 @@ def check():
         problems.append(
             "7-Zip isn't installed, so .7z, .rar and split archives fail, as do ZIPs that Python can't read."
         )
-    elif not rar and not has["unar"]:
+    elif not rar and not has["unrar"] and not has["unar"]:
         problems.append(
-            "This 7-Zip has no RAR codecs, and The Unarchiver (unar) isn't installed, so compressed RAR archives fail."
+            "This 7-Zip has no RAR codecs, and neither unrar nor The Unarchiver (unar) is installed, so compressed "
+            "RAR archives fail."
         )
     if not has["textutil"] and not has["libreoffice"]:
         problems.append("Neither textutil nor LibreOffice is installed, so .doc and .ods files fail.")

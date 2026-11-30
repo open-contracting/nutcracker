@@ -21,7 +21,7 @@ jobs:
         name: Install converters
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar
+          sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar unrar
       - if: runner.os == 'macOS'
         name: Install converters
         run: |

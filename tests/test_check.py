@@ -57,6 +57,7 @@ def test_linux(installed):
         ({"7-zip": "26"}, True, "7-zip"),
         ({"7-zip": "26", "unar": "1"}, False, "7-zip, unar"),
         ({"7-zip": "26"}, False, None),
+        ({"7-zip": "26", "unrar": "7", "unar": "1"}, False, "7-zip, unrar"),
         ({"unar": "1"}, False, None),
     ],
 )
