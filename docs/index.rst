@@ -51,7 +51,7 @@ Or an archive's text, with a ``# member`` line before each member:
 
    nutcracker path/to/archive.zip
 
-Run ``nutcracker --help`` for options.
+Run ``nutcracker --help`` for options. The ``NUTCRACKER_CACHE_DIR`` and ``NUTCRACKER_OCR_DIR`` environment variables set the ``--cache-dir`` and ``--ocr-dir`` options, for example to point an agent's skill at a persistent folder. They don't affect the Python API.
 
 From Python:
 

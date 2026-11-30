@@ -12,8 +12,20 @@ from nutcracker import Converter, render
 @click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.argument("parts", nargs=-1, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--no-ocr", is_flag=True, help="Don't OCR pages without a text layer, or images.")
-@click.option("--cache-dir", type=click.Path(file_okay=False, path_type=Path), help="Cache conversions here.")
-@click.option("--ocr-dir", type=click.Path(file_okay=False, path_type=Path), help="Store OCR text here.")
+@click.option(
+    "--cache-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    envvar="NUTCRACKER_CACHE_DIR",
+    show_envvar=True,
+    help="Cache conversions here.",
+)
+@click.option(
+    "--ocr-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    envvar="NUTCRACKER_OCR_DIR",
+    show_envvar=True,
+    help="Store OCR text here.",
+)
 def main(file, parts, no_ocr, cache_dir, ocr_dir):
     """
     Convert FILE to text, and print it.

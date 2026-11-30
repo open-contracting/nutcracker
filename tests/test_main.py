@@ -15,6 +15,18 @@ def test_file(tmp_path):
     assert result.stdout == "Text\n"
 
 
+def test_cache_dir_envvar(tmp_path):
+    path = tmp_path / "a.txt"
+    path.write_text("Text")
+    cache = tmp_path / "cache"
+
+    result = CliRunner(env={"NUTCRACKER_CACHE_DIR": str(cache)}).invoke(main, [str(path), "--no-ocr"])
+
+    assert result.exit_code == 0
+    assert result.stdout == "Text\n"
+    assert list(cache.glob("conversion/*/*.json"))
+
+
 def test_archive(tmp_path):
     path = tmp_path / "a.zip"
     with zipfile.ZipFile(path, "w") as z:
