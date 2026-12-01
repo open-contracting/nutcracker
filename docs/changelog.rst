@@ -40,7 +40,7 @@ Fixed
 -  On Windows, members of 7z and RAR archives with non-ASCII names are converted, instead of skipped: 7-Zip lists them in UTF-8, instead of the console's code page. Their names have forward slashes, as on other platforms.
 -  OCR works with a ``TESSDATA_PREFIX`` folder that has only the models, without Tesseract's ``configs`` folder. The text is the same.
 -  PDF pages with thousands of annotations convert in a fraction of a second, instead of minutes: only strike-out annotations are loaded.
--  A word whose box is over 2 times as tall as its font size (or, if that's unknown, 3 times as tall as the page's median word) isn't marked as struck through, as the line that crosses it is likely a border or a grid line. Such boxes are wrong: for example, PyMuPDF measures some fonts' words as 5 lines tall, and a drawing's grid references (B, C, D, E, F down its edge) can be read as one word. A large heading's box is as tall as its font size, so a strike through it is still marked.
+-  A word whose box is over 1.5 times as tall as its font size (or, if that's unknown, 3 times as tall as the page's median word) isn't marked as struck through, as the line that crosses it is likely a border or a grid line. Such boxes are wrong: for example, PyMuPDF measures some fonts' words as 5 lines tall, and a drawing's grid references (B, C, D, E, F down its edge) can be read as one word. A large heading's box is as tall as its font size, so a strike through it is still marked.
 
 0.0.3 (2026-11-29)
 ------------------

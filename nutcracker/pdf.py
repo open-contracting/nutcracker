@@ -19,9 +19,9 @@ THIN_LAYER_CHARS = 400
 MIN_OCR_WORDS = 3
 # Pages larger than A3 (1191 pt) are drawings or maps, which aren't worth OCR.
 DRAWING_POINTS = 1300
-# A word box taller than this many times its font size isn't checked for strikes. In the corpus, 99.99% of words' boxes
-# are under 1.8 times their font size.
-TALL_WORD = 2
+# A word box taller than this many times its font size isn't checked for strikes. In Polish tender documents, word
+# boxes are 0.9 to 1.5 times their font size, and lines that cross taller boxes aren't strikes.
+TALL_WORD = 1.5
 # Or, without a font size, than this many times the page's median word height, which headings make vary more.
 TALL_WORD_MEDIAN = 3
 # Part of the OCR store's key, with the tools' versions: bump it when the resolution or the steps change.
