@@ -11,7 +11,7 @@ API reference
    :members: check
 
 .. automodule:: nutcracker.word
-   :members: word_processor, WORD_PROCESSORS
+   :members: office_converter, OFFICE_CONVERTERS
 
 .. automodule:: nutcracker.pdf
    :members: backend, BACKENDS

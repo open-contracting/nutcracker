@@ -5,7 +5,7 @@ from nutcracker.exceptions import ConversionError
 from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES
 
 
-def check(pdf_backend=None, word_processor=None):
+def check(pdf_backend=None, office_converter=None):
     """
     Return the installed tools, how each format is converted, and what fails or differs for lack of a tool.
 
@@ -13,31 +13,31 @@ def check(pdf_backend=None, word_processor=None):
         ``formats``, the tools that convert each format, or ``None`` if it fails; ``problems``, what fails; and
         ``notes``, what converts differently than on other platforms
     :param pdf_backend: the PDF backend's name (default: pypdfium2)
-    :param word_processor: the word processor's name (default: LibreOffice if installed, else textutil)
+    :param office_converter: the office converter's name (default: LibreOffice if installed, else textutil)
     """
     found = {
         key: value
-        for key, value in tools(ocr=True, pdf_backend_name=pdf_backend, word_processor_name=word_processor).items()
+        for key, value in tools(ocr=True, pdf_backend_name=pdf_backend, office_converter_name=office_converter).items()
         if key != "nutcracker"
     }
     found.setdefault("unrar", None)
-    # tools() has only the word processor that's used.
+    # tools() has only the office converter that's used.
     found["libreoffice"] = libreoffice_version()
     found["textutil"] = textutil_version()
     problems = []
     try:
-        processor = word.word_processor(word_processor)
+        office = word.office_converter(office_converter)
     except ConversionError as e:
-        processor = None
+        office = None
         problems.append(f"{e}, so .doc and .ods files fail.")
     has = {key: value is not None for key, value in found.items()}
     rar = has["7-zip"] and archive.rar_codecs()
     reader = found["pdf"].split()[0] if found["pdf"] else None
 
-    if processor == "libreoffice":
+    if office == "libreoffice":
         doc = rtf = "libreoffice, pandoc" if has["pandoc"] else None
         ods = "libreoffice, openpyxl"
-    elif processor == "textutil":
+    elif office == "textutil":
         doc = rtf = ods = "textutil"
     else:
         doc = ods = None
@@ -95,13 +95,13 @@ def check(pdf_backend=None, word_processor=None):
             "This 7-Zip has no RAR codecs, and neither unrar nor The Unarchiver (unar) is installed, so compressed "
             "RAR archives fail."
         )
-    if not processor and not word_processor:
+    if not office and not office_converter:
         problems.append("Neither textutil nor LibreOffice is installed, so .doc and .ods files fail.")
-    elif processor == "libreoffice" and not has["pandoc"]:
+    elif office == "libreoffice" and not has["pandoc"]:
         problems.append("LibreOffice converts .doc, .rtf and .odt files to .docx for pandoc, which isn't installed.")
 
     notes = []
-    if processor == "textutil":
+    if office == "textutil":
         notes.append(
             "textutil converts .doc, .rtf, .odt and .ods files. Its text differs from LibreOffice's, which is used "
             "by default where installed."

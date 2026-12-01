@@ -89,8 +89,8 @@ def convert_xls(path):
     return sheets, [""] * len(sheets)
 
 
-def convert_ods(path, tmp, processor):
-    if processor == "textutil":
+def convert_ods(path, tmp, converter):
+    if converter == "textutil":
         return word.convert_textutil(path)
     return convert_xlsx(word.convert_libreoffice(path, tmp, "xlsx"))
 
@@ -167,28 +167,28 @@ def libreoffice_version():
     return first_line([which("soffice", "libreoffice") or "soffice", "--version"])
 
 
-def word_processor_version(name=None):
-    """Return the name and version of the word processor that's used (default: as chosen by default), or ``None``."""
+def office_converter_version(name=None):
+    """Return the name and version of the office converter that's used (default: as chosen by default), or ``None``."""
     try:
-        processor = word.word_processor(name)
+        converter = word.office_converter(name)
     except ConversionError:
         return None
-    if processor == "libreoffice":
+    if converter == "libreoffice":
         return libreoffice_version()
-    if processor == "textutil":
+    if converter == "textutil":
         # textutil has no version option. Its version is macOS's.
         return f"textutil {textutil_version()}"
     return None
 
 
 @functools.cache
-def tools(ocr, pdf_backend_name=None, word_processor_name=None):
+def tools(ocr, pdf_backend_name=None, office_converter_name=None):
     """
     Return the output version, and the versions of the tools and libraries that shape the output.
 
     :param ocr: whether pages are OCR'd
     :param pdf_backend_name: the PDF backend's name (default: pypdfium2)
-    :param word_processor_name: the word processor's name (default: LibreOffice if installed, else textutil)
+    :param office_converter_name: the office converter's name (default: LibreOffice if installed, else textutil)
     """
     # unrar is listed only if installed, so that the keys of conversions without it don't depend on it.
     unrar = first_line(["unrar"]) if which("unrar") else None
@@ -201,9 +201,9 @@ def tools(ocr, pdf_backend_name=None, word_processor_name=None):
         "pandoc": first_line(["pandoc", "--version"]),
         "7-zip": first_line([archive.seven_zip()]),
         "unar": first_line(["unar", "-v"]),
-        # Only the word processor that's used, so that installing another, or a macOS update (textutil's version is
+        # Only the office converter that's used, so that installing another, or a macOS update (textutil's version is
         # macOS's), doesn't change the key.
-        "word processor": word_processor_version(word_processor_name),
+        "office converter": office_converter_version(office_converter_name),
         "openpyxl": package_version("openpyxl"),
         "xlrd": package_version("xlrd"),
     }
@@ -235,9 +235,9 @@ class Converter:
         to this directory, named by digest, and ``(path, page indexes)`` is appended to :attr:`ocr_queue`. Use
         :meth:`ocr_pages` and :meth:`save_ocr` to OCR them in parallel, then convert the files again.
     :param pdf_backend: the library that reads PDFs and images: ``"pypdfium2"`` (default) or ``"pymupdf"``
-    :param word_processor: the program that converts .doc, .rtf, .odt and .ods files: ``"libreoffice"`` or
+    :param office_converter: the program that converts .doc, .rtf, .odt and .ods files: ``"libreoffice"`` or
         ``"textutil"`` (macOS) (default: LibreOffice if installed, else textutil)
-    :raises ConversionError: if the chosen PDF backend or word processor is unknown or isn't installed
+    :raises ConversionError: if the chosen PDF backend or office converter is unknown or isn't installed
     """
 
     def __init__(
@@ -249,14 +249,14 @@ class Converter:
         tmp_dir=None,
         ocr_queue_dir=None,
         pdf_backend=None,
-        word_processor=None,
+        office_converter=None,
     ):
         if pdf_backend is not None:
             pdf.backend(pdf_backend)
-        if word_processor is not None:
-            word.word_processor(word_processor)
+        if office_converter is not None:
+            word.office_converter(office_converter)
         self.pdf_backend = pdf_backend
-        self.word_processor = word_processor
+        self.office_converter = office_converter
         self.cache_dir = None if cache_dir is None else Path(cache_dir)
         self.ocr_dir = None if ocr_dir is None else Path(ocr_dir)
         self.ocr = ocr
@@ -349,7 +349,7 @@ class Converter:
             return word.convert_word(
                 path,
                 tmp,
-                self._word_processor(),
+                self._office_converter(),
                 fallback=lambda: word.convert_pandoc(path, "odt"),
                 portable=lambda: word.convert_pandoc(path, "odt"),
             )
@@ -357,16 +357,16 @@ class Converter:
             return word.convert_pandoc(path, "html")
         if suffix == ".rtf":
             return word.convert_word(
-                path, tmp, self._word_processor(), portable=lambda: word.convert_pandoc(path, "rtf")
+                path, tmp, self._office_converter(), portable=lambda: word.convert_pandoc(path, "rtf")
             )
         if suffix == ".doc":
-            return word.convert_word(path, tmp, self._word_processor())
+            return word.convert_word(path, tmp, self._office_converter())
         if suffix in {".xlsx", ".xlsm"}:
             return convert_xlsx(path)
         if suffix == ".xls":
             return convert_xls(path)
         if suffix == ".ods":
-            return convert_ods(path, tmp, self._word_processor())
+            return convert_ods(path, tmp, self._office_converter())
         if suffix == ".xml":
             return convert_xml(path)
         return convert_txt(path)
@@ -413,7 +413,7 @@ class Converter:
         if self.cache_dir is None:
             return None
         files = [[names.get(p, p.name), digests.get(p) or self._digest(p)] for p in paths]
-        key = {"files": files, "ocr": self.ocr, "tools": tools(self.ocr, self.pdf_backend, self.word_processor)}
+        key = {"files": files, "ocr": self.ocr, "tools": tools(self.ocr, self.pdf_backend, self.office_converter)}
         key = json.dumps(key, ensure_ascii=False)
         key = hashlib.sha256(key.encode()).hexdigest()
         return self.cache_dir / "conversion" / key[:2] / f"{key}.json"
@@ -434,8 +434,8 @@ class Converter:
             self.tmp_dir.mkdir(parents=True, exist_ok=True)
         return tempfile.TemporaryDirectory(dir=self.tmp_dir)
 
-    def _word_processor(self):
-        return word.word_processor(self.word_processor)
+    def _office_converter(self):
+        return word.office_converter(self.office_converter)
 
     def _pdf(self):
         return pdf.backend(self.pdf_backend)

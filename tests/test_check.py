@@ -94,7 +94,7 @@ def test_textutil_without_libreoffice(installed):
     assert len(result["notes"]) == 1
 
 
-def test_rtf_without_word_processor(installed):
+def test_rtf_without_office_converter(installed):
     installed(pandoc="3")
 
     result = check.check()
@@ -132,16 +132,16 @@ def test_command_without_file():
 def test_textutil_chosen(installed):
     installed(pandoc="3", textutil="26", libreoffice="26")
 
-    result = check.check(word_processor="textutil")
+    result = check.check(office_converter="textutil")
 
     assert result["formats"][".doc"] == "textutil"
     assert len(result["notes"]) == 1
 
 
-def test_word_processor_not_installed(installed):
+def test_office_converter_not_installed(installed):
     installed(pandoc="3", textutil="26")
 
-    result = check.check(word_processor="libreoffice")
+    result = check.check(office_converter="libreoffice")
 
     assert result["formats"][".doc"] is None
-    assert "The libreoffice word processor isn't installed, so .doc and .ods files fail." in result["problems"]
+    assert "The libreoffice office converter isn't installed, so .doc and .ods files fail." in result["problems"]

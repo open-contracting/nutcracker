@@ -11,9 +11,9 @@ Added
 
 -  ``nutcracker --check`` (with ``--json``) and :func:`nutcracker.check.check` report the installed tools, which tools convert each format, and what fails without the missing ones. The exit status is 1 if a format fails.
 -  ``nutcracker --help`` describes the formats, the output's markers, the tools that formats need, exit statuses and caching.
--  The ``NUTCRACKER_CACHE_DIR``, ``NUTCRACKER_OCR_DIR``, ``NUTCRACKER_PDF_BACKEND`` and ``NUTCRACKER_WORD_PROCESSOR`` environment variables set the command's ``--cache-dir``, ``--ocr-dir``, ``--pdf-backend`` and ``--word-processor`` options. They don't affect the Python API.
+-  The ``NUTCRACKER_CACHE_DIR``, ``NUTCRACKER_OCR_DIR``, ``NUTCRACKER_PDF_BACKEND`` and ``NUTCRACKER_OFFICE_CONVERTER`` environment variables set the command's ``--cache-dir``, ``--ocr-dir``, ``--pdf-backend`` and ``--office-converter`` options. They don't affect the Python API.
 -  ``Converter(pdf_backend="pymupdf")`` and ``--pdf-backend pymupdf`` read PDFs and images with PyMuPDF, which the ``pymupdf`` extra installs.
--  ``Converter(word_processor="textutil")`` and ``--word-processor textutil`` convert .doc, .rtf, .odt and .ods files with ``textutil`` even where LibreOffice is installed, for example to keep matching text converted earlier with ``textutil``. A chosen word processor that isn't installed is an error.
+-  ``Converter(office_converter="textutil")`` and ``--office-converter textutil`` convert .doc, .rtf, .odt and .ods files with ``textutil`` even where LibreOffice is installed, for example to keep matching text converted earlier with ``textutil``. A chosen office converter that isn't installed is an error.
 -  RAR archives that 7-Zip can't decompress (Homebrew's and Ubuntu's 7-Zip have no RAR codecs) are extracted with RARLAB's unrar, if installed, before The Unarchiver. Claude's code execution sandbox has unrar, not The Unarchiver.
 
 Changed
@@ -26,7 +26,7 @@ Changed
    -  ``textutil``'s tables are tab-separated, whereas LibreOffice's text goes through .docx and pandoc, whose tables are grid tables (``+---+`` and ``|``), and which keeps list numbers, like ``1)``.
 
 -  LibreOffice runs with its headless backend (``SAL_USE_VCLPLUGIN=svp``), as in Anthropic's skills.
--  Cached conversions are invalidated (``OUTPUT_VERSION`` 3). Their key has the PDF library used, instead of PyMuPDF's version; the word processor used, instead of the versions of both LibreOffice and ``textutil``, so that installing LibreOffice where ``textutil`` is chosen, or a macOS update where LibreOffice is used, doesn't invalidate them; and unrar's version only if unrar is installed.
+-  Cached conversions are invalidated (``OUTPUT_VERSION`` 3). Their key has the PDF library used, instead of PyMuPDF's version; the office converter used, instead of the versions of both LibreOffice and ``textutil``, so that installing LibreOffice where ``textutil`` is chosen, or a macOS update where LibreOffice is used, doesn't invalidate them; and unrar's version only if unrar is installed.
 
 Removed
 ~~~~~~~

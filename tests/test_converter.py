@@ -412,7 +412,7 @@ def test_cache_by_name(tmp_path, monkeypatch):
         (None, "libreoffice", None),
     ],
 )
-def test_tools_word_processor(monkeypatch, soffice, choice, expected):
+def test_tools_office_converter(monkeypatch, soffice, choice, expected):
     found = {"textutil": "/usr/bin/textutil", "soffice": soffice}
 
     def which(*commands):
@@ -424,10 +424,10 @@ def test_tools_word_processor(monkeypatch, soffice, choice, expected):
     monkeypatch.setattr(nutcracker.platform, "mac_ver", lambda: ("26.6", "", ""))
     nutcracker.tools.cache_clear()
 
-    assert nutcracker.tools(ocr=False, word_processor_name=choice)["word processor"] == expected
+    assert nutcracker.tools(ocr=False, office_converter_name=choice)["office converter"] == expected
     nutcracker.tools.cache_clear()
 
 
-def test_word_processor_unknown():
-    with pytest.raises(ConversionError, match=r"^Unknown word processor 'word': choose from libreoffice, textutil$"):
-        Converter(word_processor="word")
+def test_office_converter_unknown():
+    with pytest.raises(ConversionError, match=r"^Unknown office converter 'word': choose from libreoffice, textutil$"):
+        Converter(office_converter="word")

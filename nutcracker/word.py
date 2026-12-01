@@ -348,38 +348,39 @@ def convert_docx(path, tmp):
         return convert_pandoc(path, "docx")
 
 
-#: The word processors that convert .doc, .rtf, .odt and .ods files, in order of preference.
-WORD_PROCESSORS = ("libreoffice", "textutil")
+#: The programs that convert .doc, .rtf, .odt and .ods files, in order of preference.
+OFFICE_CONVERTERS = ("libreoffice", "textutil")
 
 
-def word_processor(name=None):
+def office_converter(name=None):
     """
-    Return the word processor to use: the one named, or else the first installed of :data:`WORD_PROCESSORS`, or None.
+    Return the office converter to use: the one named, or else the first installed of :data:`OFFICE_CONVERTERS`.
 
     LibreOffice is preferred, as it runs on every platform, and textutil's text has Word's field codes.
 
-    :raises ConversionError: if the named word processor is unknown or isn't installed
+    :returns: the office converter's name, or ``None`` if none is installed
+    :raises ConversionError: if the named office converter is unknown or isn't installed
     """
     installed = {"libreoffice": which("soffice", "libreoffice"), "textutil": which("textutil")}
     if name is None:
-        return next((processor for processor in WORD_PROCESSORS if installed[processor]), None)
+        return next((converter for converter in OFFICE_CONVERTERS if installed[converter]), None)
     if name not in installed:
-        raise ConversionError(f"Unknown word processor {name!r}: choose from {', '.join(WORD_PROCESSORS)}")
+        raise ConversionError(f"Unknown office converter {name!r}: choose from {', '.join(OFFICE_CONVERTERS)}")
     if not installed[name]:
-        raise ConversionError(f"The {name} word processor isn't installed")
+        raise ConversionError(f"The {name} office converter isn't installed")
     return name
 
 
-def convert_word(path, tmp, processor, fallback=None, portable=None):
+def convert_word(path, tmp, converter, fallback=None, portable=None):
     """
-    Convert a .doc, .rtf or .odt file with a word processor (from :func:`word_processor`), else with ``portable``.
+    Convert a .doc, .rtf or .odt file with an office converter (from :func:`office_converter`), else with ``portable``.
 
     With LibreOffice, the file goes through docx. With textutil, a file with struck-through text goes through docx, to
     mark it, and ``fallback`` converts a file without, instead of textutil.
     """
-    if processor == "libreoffice" or not (processor or portable):
+    if converter == "libreoffice" or not (converter or portable):
         return convert_docx(convert_libreoffice(path, tmp, "docx"), tmp)
-    if processor is None:
+    if converter is None:
         return portable()
     html = run(["textutil", "-convert", "html", "-stdout", str(path)])
     if b"line-through" in html.stdout:
