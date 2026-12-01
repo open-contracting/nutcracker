@@ -14,8 +14,13 @@ NOTHING = dict.fromkeys(
 @pytest.fixture
 def installed(monkeypatch):
     def setup(*, rar=False, **found):
+        programs = {"soffice": found.get("libreoffice"), "textutil": found.get("textutil")}
         monkeypatch.setattr(check, "tools", lambda **_: NOTHING | found)
         monkeypatch.setattr(check, "textutil_version", lambda: found.get("textutil"))
+        monkeypatch.setattr(check, "libreoffice_version", lambda: found.get("libreoffice"))
+        monkeypatch.setattr(
+            check.word, "which", lambda *commands: next(filter(None, map(programs.get, commands)), None)
+        )
         monkeypatch.setattr(check.archive, "rar_codecs", lambda: rar)
 
     return setup
@@ -122,3 +127,21 @@ def test_command_without_file():
 
     assert result.exit_code == 2
     assert "Missing argument 'FILE'." in result.stderr
+
+
+def test_textutil_chosen(installed):
+    installed(pandoc="3", textutil="26", libreoffice="26")
+
+    result = check.check(word_processor="textutil")
+
+    assert result["formats"][".doc"] == "textutil"
+    assert len(result["notes"]) == 1
+
+
+def test_word_processor_not_installed(installed):
+    installed(pandoc="3", textutil="26")
+
+    result = check.check(word_processor="libreoffice")
+
+    assert result["formats"][".doc"] is None
+    assert "The libreoffice word processor isn't installed, so .doc and .ods files fail." in result["problems"]

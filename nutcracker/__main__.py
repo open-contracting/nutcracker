@@ -6,7 +6,7 @@ from pathlib import Path
 
 import click
 
-from nutcracker import Converter, pdf, render
+from nutcracker import Converter, pdf, render, word
 from nutcracker import check as checks
 from nutcracker.exceptions import ConversionError
 
@@ -36,9 +36,17 @@ from nutcracker.exceptions import ConversionError
     show_envvar=True,
     help="Read PDFs and images with this library (default: pypdfium2).",
 )
+@click.option(
+    "--word-processor",
+    type=click.Choice(list(word.WORD_PROCESSORS)),
+    envvar="NUTCRACKER_WORD_PROCESSOR",
+    show_envvar=True,
+    help="Convert .doc, .rtf, .odt and .ods files with this program (default: LibreOffice if installed, else "
+    "textutil).",
+)
 @click.option("--check", is_flag=True, help="Report the installed tools and how each format is converted, and exit.")
 @click.option("--json", "as_json", is_flag=True, help="With --check, report as JSON.")
-def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, check, as_json):
+def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, word_processor, check, as_json):
     """
     Convert FILE to text, and print it.
 
@@ -69,11 +77,17 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, check, as_json):
     convert, so set both to avoid repeating the work.
     """  # noqa: D301 # click's \b (a backspace) stops it rewrapping a paragraph
     if check:
-        report(as_json, pdf_backend)
+        report(as_json, pdf_backend, word_processor)
     if file is None:
         raise click.UsageError("Missing argument 'FILE'.")
     try:
-        converter = Converter(cache_dir=cache_dir, ocr_dir=ocr_dir, ocr=not no_ocr, pdf_backend=pdf_backend)
+        converter = Converter(
+            cache_dir=cache_dir,
+            ocr_dir=ocr_dir,
+            ocr=not no_ocr,
+            pdf_backend=pdf_backend,
+            word_processor=word_processor,
+        )
     except ConversionError as e:
         raise click.UsageError(str(e)) from e
     data = converter.convert(file, parts)
@@ -87,9 +101,9 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, check, as_json):
     sys.exit(1 if data["errors"] else 0)
 
 
-def report(as_json, pdf_backend=None):
+def report(as_json, pdf_backend=None, word_processor=None):
     """Print the tools found, how each format is converted, and the problems and notes, and exit."""
-    result = checks.check(pdf_backend)
+    result = checks.check(pdf_backend, word_processor)
     if as_json:
         click.echo(json.dumps(result, indent=2))
     else:

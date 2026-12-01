@@ -403,13 +403,31 @@ def test_cache_by_name(tmp_path, monkeypatch):
         converter.convert(second)
 
 
-def test_tools_textutil_only_without_libreoffice(monkeypatch):
-    found = {"textutil": "/usr/bin/textutil", "soffice": None}
-    monkeypatch.setattr(nutcracker, "which", lambda *commands: next(filter(None, map(found.get, commands)), None))
-    monkeypatch.setattr(nutcracker, "first_line", lambda *_: "LibreOffice 26" if found["soffice"] else None)
+@pytest.mark.parametrize(
+    ("soffice", "choice", "expected"),
+    [
+        (None, None, "textutil 26.6"),
+        ("/usr/bin/soffice", None, "LibreOffice 26"),
+        ("/usr/bin/soffice", "textutil", "textutil 26.6"),
+        (None, "libreoffice", None),
+    ],
+)
+def test_tools_word_processor(monkeypatch, soffice, choice, expected):
+    found = {"textutil": "/usr/bin/textutil", "soffice": soffice}
 
-    for libreoffice, expected in [(None, True), ("/usr/bin/soffice", False)]:
-        found["soffice"] = libreoffice
-        nutcracker.tools.cache_clear()
-        assert (nutcracker.tools(ocr=False)["textutil"] is not None) == expected
+    def which(*commands):
+        return next(filter(None, map(found.get, commands)), None)
+
+    monkeypatch.setattr(nutcracker, "which", which)
+    monkeypatch.setattr(nutcracker.word, "which", which)
+    monkeypatch.setattr(nutcracker, "first_line", lambda *_: "LibreOffice 26" if soffice else None)
+    monkeypatch.setattr(nutcracker.platform, "mac_ver", lambda: ("26.6", "", ""))
     nutcracker.tools.cache_clear()
+
+    assert nutcracker.tools(ocr=False, word_processor_name=choice)["word processor"] == expected
+    nutcracker.tools.cache_clear()
+
+
+def test_word_processor_unknown():
+    with pytest.raises(ConversionError, match=r"^Unknown word processor 'word': choose from libreoffice, textutil$"):
+        Converter(word_processor="word")

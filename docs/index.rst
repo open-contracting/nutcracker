@@ -42,7 +42,7 @@ Nutcracker calls these command-line tools, if installed:
    * - ``textutil`` (macOS)
      - .doc, .rtf, .odt, .ods, without LibreOffice
 
-Without LibreOffice or ``textutil``, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. ``textutil``'s text differs from LibreOffice's: it has Word's field codes (like ``PAGE \* MERGEFORMAT``) and page headers, and tab-separated tables instead of pandoc's grid tables. Install LibreOffice on macOS, too, for the same text on every platform.
+Without LibreOffice or ``textutil``, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. ``textutil``'s text differs from LibreOffice's: it has Word's field codes (like ``PAGE \* MERGEFORMAT``) and page headers, and tab-separated tables instead of pandoc's grid tables. Install LibreOffice on macOS, too, for the same text on every platform. To keep using ``textutil`` where LibreOffice is installed, set ``word_processor="textutil"`` (``--word-processor textutil`` on the command line).
 
 Installing the tools
 ~~~~~~~~~~~~~~~~~~~~
@@ -132,7 +132,7 @@ With ``--json``, the report is JSON: ``tools`` (each tool's version, or ``null``
 
 Run ``nutcracker --help`` for options. It describes the formats, the output's markers, the tools that formats need, exit statuses and caching, so that an agent can use the command from it alone. Without installing, run ``uvx --from opencontracting-nutcracker nutcracker --help``.
 
-The ``NUTCRACKER_CACHE_DIR`` and ``NUTCRACKER_OCR_DIR`` environment variables set the ``--cache-dir`` and ``--ocr-dir`` options, for example to point an agent's skill at a persistent folder. They don't affect the Python API.
+The ``NUTCRACKER_CACHE_DIR``, ``NUTCRACKER_OCR_DIR``, ``NUTCRACKER_PDF_BACKEND`` and ``NUTCRACKER_WORD_PROCESSOR`` environment variables set the ``--cache-dir``, ``--ocr-dir``, ``--pdf-backend`` and ``--word-processor`` options, for example to point an agent's skill at a persistent folder. They don't affect the Python API.
 
 From Python:
 

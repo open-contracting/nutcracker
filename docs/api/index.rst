@@ -10,6 +10,9 @@ API reference
 .. automodule:: nutcracker.check
    :members: check
 
+.. automodule:: nutcracker.word
+   :members: word_processor, WORD_PROCESSORS
+
 .. automodule:: nutcracker.pdf
    :members: backend, BACKENDS
 

@@ -348,17 +348,38 @@ def convert_docx(path, tmp):
         return convert_pandoc(path, "docx")
 
 
-def convert_word(path, tmp, fallback=None, portable=None):
-    """
-    Convert a .doc, .rtf or .odt file through docx with LibreOffice, else with textutil (macOS), else ``portable``.
+#: The word processors that convert .doc, .rtf, .odt and .ods files, in order of preference.
+WORD_PROCESSORS = ("libreoffice", "textutil")
 
-    With textutil, a file with struck-through text goes through docx, to mark it, and ``fallback`` converts a file
-    without, instead of textutil.
+
+def word_processor(name=None):
     """
-    # LibreOffice is preferred, as it runs on every platform, and textutil's text has Word's field codes.
-    if which("soffice", "libreoffice") or not (which("textutil") or portable):
+    Return the word processor to use: the one named, or else the first installed of :data:`WORD_PROCESSORS`, or None.
+
+    LibreOffice is preferred, as it runs on every platform, and textutil's text has Word's field codes.
+
+    :raises ConversionError: if the named word processor is unknown or isn't installed
+    """
+    installed = {"libreoffice": which("soffice", "libreoffice"), "textutil": which("textutil")}
+    if name is None:
+        return next((processor for processor in WORD_PROCESSORS if installed[processor]), None)
+    if name not in installed:
+        raise ConversionError(f"Unknown word processor {name!r}: choose from {', '.join(WORD_PROCESSORS)}")
+    if not installed[name]:
+        raise ConversionError(f"The {name} word processor isn't installed")
+    return name
+
+
+def convert_word(path, tmp, processor, fallback=None, portable=None):
+    """
+    Convert a .doc, .rtf or .odt file with a word processor (from :func:`word_processor`), else with ``portable``.
+
+    With LibreOffice, the file goes through docx. With textutil, a file with struck-through text goes through docx, to
+    mark it, and ``fallback`` converts a file without, instead of textutil.
+    """
+    if processor == "libreoffice" or not (processor or portable):
         return convert_docx(convert_libreoffice(path, tmp, "docx"), tmp)
-    if not which("textutil"):
+    if processor is None:
         return portable()
     html = run(["textutil", "-convert", "html", "-stdout", str(path)])
     if b"line-through" in html.stdout:
