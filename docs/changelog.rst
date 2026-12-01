@@ -1,7 +1,7 @@
 Changelog
 =========
 
-0.0.4 (Unreleased)
+0.0.4 (2026-12-01)
 ------------------
 
 Most of this release prepares Nutcracker for hosted environments where an agent runs it, like Claude Code on the web and Claude's code execution sandbox. PDFs are read with a library that the sandbox has and whose licence is permissive. The command can report which tools are missing, takes its folders from environment variables, and documents enough in its help for an agent to use it without other docs. Text from word processors no longer depends on whether it was converted on macOS or Linux.
@@ -14,7 +14,7 @@ Added
 -  The ``NUTCRACKER_CACHE_DIR``, ``NUTCRACKER_OCR_DIR``, ``NUTCRACKER_PDF_BACKEND`` and ``NUTCRACKER_OFFICE_CONVERTER`` environment variables set the command's ``--cache-dir``, ``--ocr-dir``, ``--pdf-backend`` and ``--office-converter`` options. They don't affect the Python API.
 -  ``Converter(pdf_backend="pymupdf")`` and ``--pdf-backend pymupdf`` read PDFs and images with PyMuPDF, which the ``pymupdf`` extra installs.
 -  ``Converter(office_converter="textutil")`` and ``--office-converter textutil`` convert .doc, .rtf, .odt and .ods files with ``textutil`` even where LibreOffice is installed, for example to keep matching text converted earlier with ``textutil``. A chosen office converter that isn't installed is an error.
--  RAR archives that 7-Zip can't decompress (Homebrew's and Ubuntu's 7-Zip have no RAR codecs) are extracted with RARLAB's unrar, if installed, before The Unarchiver. Claude's code execution sandbox has unrar, not The Unarchiver.
+-  RAR archives that 7-Zip can't decompress (Homebrew's and Ubuntu's 7-Zip have no RAR codecs) are extracted with RARLAB's unrar, if installed, before The Unarchiver. The Claude API's code execution sandbox has unrar, not The Unarchiver.
 
 Changed
 ~~~~~~~

@@ -15,7 +15,7 @@ project = "Nutcracker"
 copyright = "2026, Open Contracting Partnership"
 author = "Open Contracting Partnership"
 
-version = "0.0.4a1"
+version = "0.0.4"
 release = version
 
 # -- General configuration ---------------------------------------------------
