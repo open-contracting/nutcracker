@@ -103,9 +103,15 @@ Cloud environments for coding agents run Ubuntu, and allow ``apt-get`` and ``pip
                 sudo apt-get install --no-install-recommends 7zip libreoffice-calc-nogui libreoffice-writer-nogui pandoc tesseract-ocr tesseract-ocr-pol unar unrar
                 pip install opencontracting-nutcracker
 
-In claude.ai's code execution sandbox, Nutcracker runs, except for .7z and .rar archives. As tested on 2026-11-30, with code execution and network access enabled (other accounts' settings may differ), the sandbox had Python 3.13, pypdfium2, Pillow, click, openpyxl and xlrd; Tesseract 5.3.4 with the Polish and orientation models; LibreOffice 24.2 and pandoc; and ``pip install`` from PyPI. It had no 7-Zip, unrar or unar. Run ``nutcracker --check`` there to see what's available.
+In claude.ai's code execution sandbox, Nutcracker runs, except for .7z and .rar archives. As tested on 2026-12-01, with code execution and network access enabled (other accounts' settings may differ), the sandbox had Python 3.13, pypdfium2, Pillow, click, openpyxl and xlrd; Tesseract 5.3.4 with the Polish and orientation models; LibreOffice 24.2 and pandoc 3.1; and ``pip install`` from PyPI (with ``--break-system-packages``). It had no 7-Zip, unrar or unar. Run ``nutcracker --check`` there to see what's available.
 
-In the Claude API's code execution sandbox, Nutcracker runs, except for OCR in Polish. As tested on 2026-11-30, the sandbox had Python 3.11, pypdfium2, Pillow, click, openpyxl and xlrd; Tesseract 5.3.0 with only the English and orientation models; LibreOffice 7.4 (which converts only with its headless backend, as Nutcracker runs it), pandoc, 7-Zip (without RAR codecs) and unrar; and no internet access, so Nutcracker's wheel must be uploaded. For OCR in Polish, bring ``pol.traineddata`` and ``osd.traineddata`` (from tessdata_fast) in a folder, and set ``TESSDATA_PREFIX`` to it.
+In the Claude API's code execution sandbox, Nutcracker runs, and OCR in Polish needs its model uploaded. As tested on 2026-12-01, the sandbox had Python 3.11, pypdfium2, Pillow, click, openpyxl and xlrd; Tesseract 5.3.0 with only the English and orientation models; LibreOffice 7.4 (which converts only with its headless backend, as Nutcracker runs it), pandoc 2.17, 7-Zip (without RAR codecs) and unrar; and no internet access. So, upload Nutcracker's wheel with the Files API and ``pip install --no-deps`` it. For OCR in Polish, also upload ``pol.traineddata`` (it lands in ``/files/input/<id>/``) from `tessdata_fast <https://github.com/tesseract-ocr/tessdata_fast>`__ (4.8 MB), and put it in a folder with the sandbox's orientation model, which is the same as tessdata_fast's:
+
+.. code-block:: bash
+
+   mkdir ~/tessdata
+   cp /files/input/*/pol.traineddata /usr/share/tesseract-ocr/5/tessdata/osd.traineddata ~/tessdata/
+   export TESSDATA_PREFIX=~/tessdata
 
 Usage
 -----

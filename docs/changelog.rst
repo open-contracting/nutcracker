@@ -9,7 +9,7 @@ Most of this release prepares Nutcracker for hosted environments where an agent 
 Added
 ~~~~~
 
--  ``nutcracker --check`` (with ``--json``) and :func:`nutcracker.check.check` report the installed tools, which tools convert each format, and what fails without the missing ones. The exit status is 1 if a format fails.
+-  ``nutcracker --check`` (with ``--json``) and :func:`nutcracker.check.check` report the installed tools, which tools convert each format, and what fails without the missing ones. The exit status is 1 if a format fails. If Tesseract lacks the Polish or orientation model, it says how to add it, with a package manager or with ``TESSDATA_PREFIX``.
 -  ``nutcracker --help`` describes the formats, the output's markers, the tools that formats need, exit statuses and caching.
 -  The ``NUTCRACKER_CACHE_DIR``, ``NUTCRACKER_OCR_DIR``, ``NUTCRACKER_PDF_BACKEND`` and ``NUTCRACKER_OFFICE_CONVERTER`` environment variables set the command's ``--cache-dir``, ``--ocr-dir``, ``--pdf-backend`` and ``--office-converter`` options. They don't affect the Python API.
 -  ``Converter(pdf_backend="pymupdf")`` and ``--pdf-backend pymupdf`` read PDFs and images with PyMuPDF, which the ``pymupdf`` extra installs.
@@ -38,6 +38,7 @@ Fixed
 ~~~~~
 
 -  On Windows, members of 7z and RAR archives with non-ASCII names are converted, instead of skipped: 7-Zip lists them in UTF-8, instead of the console's code page. Their names have forward slashes, as on other platforms.
+-  OCR works with a ``TESSDATA_PREFIX`` folder that has only the models, without Tesseract's ``configs`` folder. The text is the same.
 -  PDF pages with thousands of annotations convert in a fraction of a second, instead of minutes: only strike-out annotations are loaded.
 -  A word whose box is over 2 times as tall as its font size (or, if that's unknown, 3 times as tall as the page's median word) isn't marked as struck through, as the line that crosses it is likely a border or a grid line. Such boxes are wrong: for example, PyMuPDF measures some fonts' words as 5 lines tall, and a drawing's grid references (B, C, D, E, F down its edge) can be read as one word. A large heading's box is as tall as its font size, so a strike through it is still marked.
 

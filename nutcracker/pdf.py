@@ -61,6 +61,15 @@ def open_document(module, path):
     return module.open_image(path) if Path(path).suffix.lower() in IMAGES else module.open_pdf(path)
 
 
+#: Tesseract's models that OCR needs: Polish, and orientation detection.
+MODELS = ("pol", "osd")
+
+
+def tessdata():
+    """Return the folder that Tesseract reads its models from."""
+    return Path(re.search(r'"(.+?)"', run(["tesseract", "--list-langs"]).stdout.decode())[1])
+
+
 @functools.cache
 def ocr_tools(module):
     """
@@ -72,8 +81,8 @@ def ocr_tools(module):
     The folder name must stay the same for the same tools, so that existing OCR stores remain valid.
     """
     version = run(["tesseract", "--version"]).stdout.decode().splitlines()[:2]
-    tessdata = re.search(r'"(.+?)"', run(["tesseract", "--list-langs"]).stdout.decode())[1]
-    models = [file_digest(Path(tessdata) / f"{lang}.traineddata") for lang in ("pol", "osd")]
+    folder = tessdata()
+    models = [file_digest(folder / f"{lang}.traineddata") for lang in MODELS]
     tools = {"tesseract": [line.strip() for line in version], "models": models, **module.renderer()}
     return f"v{OCR_VERSION}-{hashlib.sha256(json.dumps(tools).encode()).hexdigest()[:12]}", tools
 
@@ -93,7 +102,9 @@ def rotation(png):
 
 def tesseract(png, tmp):
     """Return a rendered page's text and its confidence: the sum of the confidences (0-1) of its words."""
-    run(["tesseract", str(png), str(tmp / "ocr"), "-l", "pol", "txt", "tsv"], timeout=300)
+    # Variables, not the txt and tsv config files, which a TESSDATA_PREFIX folder might lack.
+    outputs = ["-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1"]
+    run(["tesseract", str(png), str(tmp / "ocr"), "-l", "pol", *outputs], timeout=300)
     confidence = 0.0
     for line in (tmp / "ocr.tsv").read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
         fields = line.split("\t")

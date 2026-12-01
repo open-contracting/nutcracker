@@ -2,7 +2,28 @@
 
 from nutcracker import OUTPUT_VERSION, archive, archive_tools, libreoffice_version, pdf, textutil_version, tools, word
 from nutcracker.exceptions import ConversionError
-from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES
+from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES, which
+
+
+def ocr_problem():
+    """Return why OCR is unavailable and how to fix it, or ``None`` if Tesseract and its models are installed."""
+    effect = "so PDF pages without a text layer, and images, fail, unless OCR is off (--no-ocr)."
+    if not which("tesseract"):
+        return f"Tesseract isn't installed, {effect}"
+    try:
+        folder = pdf.tessdata()
+    except (ConversionError, TypeError):
+        return f"Tesseract doesn't run, {effect}"
+    if missing := [lang for lang in pdf.MODELS if not (folder / f"{lang}.traineddata").is_file()]:
+        names = " and ".join(f"{lang}.traineddata" for lang in missing)
+        copy = "".join(f", copy {lang}.traineddata there from {folder}" for lang in pdf.MODELS if lang not in missing)
+        return (
+            f"Tesseract has no {' or '.join(missing)} model in {folder}, {effect} Install "
+            f"{'it' if len(missing) == 1 else 'them'} with a package manager (like tesseract-ocr-pol or "
+            f"tesseract-lang), or download {names} from https://github.com/tesseract-ocr/tessdata_fast to a new "
+            f"folder{copy}, and set TESSDATA_PREFIX to the new folder."
+        )
+    return None
 
 
 def check(pdf_backend=None, office_converter=None):
@@ -79,11 +100,8 @@ def check(pdf_backend=None, office_converter=None):
         problems.append(
             f"The {name} PDF backend isn't installed, so PDFs and images fail. Run: {pdf.REQUIREMENTS[name][1]}"
         )
-    if not has["ocr"]:
-        problems.append(
-            "Tesseract, or its Polish (pol) or orientation (osd) model, isn't installed, so PDF pages without a text "
-            "layer, and images, fail, unless OCR is off (--no-ocr)."
-        )
+    if not has["ocr"] and (problem := ocr_problem()):
+        problems.append(problem)
     if not has["pandoc"]:
         problems.append("pandoc isn't installed, so .docx, .docm, .pptx, .html and .htm files fail.")
     if not has["7-zip"]:

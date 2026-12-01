@@ -12,8 +12,12 @@ NOTHING = dict.fromkeys(
 
 
 @pytest.fixture
-def installed(monkeypatch):
-    def setup(*, rar=False, **found):
+def installed(monkeypatch, tmp_path):
+    def setup(*, rar=False, models=(), **found):
+        for lang in models:
+            (tmp_path / f"{lang}.traineddata").touch()
+        monkeypatch.setattr(check, "which", found.get)
+        monkeypatch.setattr(check.pdf, "tessdata", lambda: tmp_path)
         programs = {"soffice": found.get("libreoffice"), "textutil": found.get("textutil")}
         monkeypatch.setattr(check, "tools", lambda **_: NOTHING | found)
         monkeypatch.setattr(check, "textutil_version", lambda: found.get("textutil"))
@@ -148,3 +152,29 @@ def test_office_converter_not_installed(installed):
 
     assert result["formats"][".doc"] is None
     assert "The libreoffice office converter isn't installed, so .doc and .ods files fail." in result["problems"]
+
+
+def test_tesseract_not_installed(installed):
+    installed(**{"pandoc": "3", "7-zip": "26", "libreoffice": "24", "pdf": "pypdfium2 5"}, rar=True)
+
+    result = check.check()
+
+    assert result["formats"][".pdf"] == "pypdfium2"
+    assert result["formats"][".jpg"] is None
+    assert result["problems"] == [
+        "Tesseract isn't installed, so PDF pages without a text layer, and images, fail, unless OCR is off (--no-ocr)."
+    ]
+
+
+def test_tesseract_without_polish(installed, tmp_path):
+    installed(
+        **{"tesseract": "/usr/bin/tesseract", "pandoc": "3", "7-zip": "26", "libreoffice": "24", "pdf": "pypdfium2 5"},
+        rar=True,
+        models=("eng", "osd"),
+    )
+
+    result = check.check()
+
+    assert len(result["problems"]) == 1
+    assert result["problems"][0].startswith(f"Tesseract has no pol model in {tmp_path}, so PDF pages")
+    assert "set TESSDATA_PREFIX to the new folder." in result["problems"][0]
