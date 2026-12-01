@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from nutcracker.exceptions import ConversionError
-from nutcracker.util import IMAGES, WORD_RE, file_digest, run, words
+from nutcracker.util import IMAGES, WORD_RE, file_digest, run, unavailable, words
 
 # A text layer under this many characters counts as none.
 MIN_PAGE_CHARS = 40
@@ -50,7 +50,7 @@ def backend(name=None):
         packages, command = REQUIREMENTS[name]
         if e.name not in packages:
             raise
-        raise ConversionError(f"The {name} PDF backend isn't installed: {command}") from e
+        raise unavailable(f"The {name} PDF backend isn't installed: {command}") from e
 
 
 def open_document(module, path):

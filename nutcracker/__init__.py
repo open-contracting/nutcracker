@@ -17,7 +17,7 @@ import xlrd
 
 from nutcracker import archive, pdf, word
 from nutcracker.exceptions import ConversionError
-from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES, file_digest, link, run, which
+from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES, UNAVAILABLE, file_digest, link, run, which
 
 __all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "render"]
 
@@ -179,6 +179,15 @@ def format_tools(suffix):
     return set()
 
 
+def archive_tools():
+    """Return the versions of the tools that extract archives, or ``None`` for those not installed."""
+    return {
+        "7-zip": first_line([archive.seven_zip()]),
+        "unrar": first_line(["unrar"]) if which("unrar") else None,
+        "unar": first_line(["unar", "-v"]),
+    }
+
+
 def libreoffice_version():
     """Return LibreOffice's version, or ``None`` if it isn't installed."""
     return first_line([which("soffice", "libreoffice") or "soffice", "--version"])
@@ -207,17 +216,14 @@ def tools(ocr, pdf_backend_name=None, office_converter_name=None):
     :param pdf_backend_name: the PDF backend's name (default: pypdfium2)
     :param office_converter_name: the office converter's name (default: LibreOffice if installed, else textutil)
     """
-    # unrar is listed only if installed, so that the keys of conversions without it don't depend on it.
-    unrar = first_line(["unrar"]) if which("unrar") else None
+    # The archive tools aren't listed: their versions don't change the extracted files, and a conversion that failed
+    # for lack of one isn't cached.
     module = pdf_backend(pdf_backend_name)
     return {
-        **({"unrar": unrar} if unrar else {}),
         "nutcracker": OUTPUT_VERSION,
         "ocr": ocr_version(pdf_backend_name) if ocr else None,
         "pdf": f"{module.NAME} {module.version()}" if module else None,
         "pandoc": first_line(["pandoc", "--version"]),
-        "7-zip": first_line([archive.seven_zip()]),
-        "unar": first_line(["unar", "-v"]),
         # Only the office converter that's used, so that installing another, or a macOS update (textutil's version is
         # macOS's), doesn't change the key.
         "office converter": office_converter_version(office_converter_name),
@@ -304,8 +310,14 @@ class Converter:
         if cache and cache.exists():
             return json.loads(cache.read_text(encoding="utf-8"))
         queued = len(self.ocr_queue)
-        data = self._convert(path, parts, names)
-        if cache and len(self.ocr_queue) == queued:  # otherwise, it lacks the queued pages' OCR
+        token = UNAVAILABLE.set(False)
+        try:
+            data = self._convert(path, parts, names)
+            missing = UNAVAILABLE.get()
+        finally:
+            UNAVAILABLE.reset(token)
+        # A conversion is cached unless it lacks the queued pages' OCR, or a tool it needed was unavailable.
+        if cache and len(self.ocr_queue) == queued and not missing:
             write_atomic(cache, json.dumps(data, ensure_ascii=False))
         return data
 

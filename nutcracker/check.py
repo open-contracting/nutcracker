@@ -1,6 +1,6 @@
 """Report the tools that are installed, and how each format is converted with them."""
 
-from nutcracker import OUTPUT_VERSION, archive, libreoffice_version, pdf, textutil_version, tools, word
+from nutcracker import OUTPUT_VERSION, archive, archive_tools, libreoffice_version, pdf, textutil_version, tools, word
 from nutcracker.exceptions import ConversionError
 from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES
 
@@ -20,8 +20,8 @@ def check(pdf_backend=None, office_converter=None):
         for key, value in tools(ocr=True, pdf_backend_name=pdf_backend, office_converter_name=office_converter).items()
         if key != "nutcracker"
     }
-    found.setdefault("unrar", None)
-    # tools() has only the office converter that's used.
+    # tools() has no archive tools, and only the office converter that's used.
+    found |= archive_tools()
     found["libreoffice"] = libreoffice_version()
     found["textutil"] = textutil_version()
     problems = []

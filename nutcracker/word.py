@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from nutcracker.exceptions import ConversionError
-from nutcracker.util import run, which
+from nutcracker.util import run, unavailable, which
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -36,7 +36,7 @@ def convert_libreoffice(path, tmp, fmt):
     """Convert a file to another format (like "docx") with LibreOffice, and return the new file's path."""
     executable = which("soffice", "libreoffice")
     if not executable:
-        raise ConversionError(f"textutil (macOS) or LibreOffice is needed to convert {path.suffix} files")
+        raise unavailable(f"textutil (macOS) or LibreOffice is needed to convert {path.suffix} files")
     out = tmp / "libreoffice"
     # A profile per conversion, as LibreOffice won't start while another process uses the default profile.
     profile = (tmp / "libreoffice-profile").absolute().as_uri()
@@ -367,7 +367,7 @@ def office_converter(name=None):
     if name not in installed:
         raise ConversionError(f"Unknown office converter {name!r}: choose from {', '.join(OFFICE_CONVERTERS)}")
     if not installed[name]:
-        raise ConversionError(f"The {name} office converter isn't installed")
+        raise unavailable(f"The {name} office converter isn't installed")
     return name
 
 

@@ -19,6 +19,9 @@ def installed(monkeypatch):
         monkeypatch.setattr(check, "textutil_version", lambda: found.get("textutil"))
         monkeypatch.setattr(check, "libreoffice_version", lambda: found.get("libreoffice"))
         monkeypatch.setattr(
+            check, "archive_tools", lambda: {key: found.get(key) for key in ("7-zip", "unrar", "unar")}
+        )
+        monkeypatch.setattr(
             check.word, "which", lambda *commands: next(filter(None, map(programs.get, commands)), None)
         )
         monkeypatch.setattr(check.archive, "rar_codecs", lambda: rar)

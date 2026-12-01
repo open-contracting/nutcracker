@@ -26,7 +26,8 @@ Changed
    -  ``textutil``'s tables are tab-separated, whereas LibreOffice's text goes through .docx and pandoc, whose tables are grid tables (``+---+`` and ``|``), and which keeps list numbers, like ``1)``.
 
 -  LibreOffice runs with its headless backend (``SAL_USE_VCLPLUGIN=svp``), as in Anthropic's skills.
--  Cached conversions are invalidated (``OUTPUT_VERSION`` 3). Their key has the PDF library used, instead of PyMuPDF's version; the office converter used, instead of the versions of both LibreOffice and ``textutil``, so that installing LibreOffice where ``textutil`` is chosen, or a macOS update where LibreOffice is used, doesn't invalidate them; and unrar's version only if unrar is installed. A file's key has only the tools its format needs (an archive's has all of them), so that, for example, a new pandoc doesn't invalidate cached PDFs.
+-  Cached conversions are invalidated (``OUTPUT_VERSION`` 3). Their key has the PDF library used, instead of PyMuPDF's version; the office converter used, instead of the versions of both LibreOffice and ``textutil``, so that installing LibreOffice where ``textutil`` is chosen, or a macOS update where LibreOffice is used, doesn't invalidate them; and no archive tool (7-Zip, unrar, The Unarchiver), as their versions don't change the extracted files. A file's key has only the tools its format needs (an archive's has all of them), so that, for example, a new pandoc doesn't invalidate cached PDFs.
+-  A conversion that failed because a tool isn't installed or doesn't finish in time (:class:`~nutcracker.exceptions.UnavailableError`, previously a ``ConversionError``) isn't cached, so that it's tried again once the tool is installed. Other failures, like a corrupt file's, are cached.
 
 Removed
 ~~~~~~~

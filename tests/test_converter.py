@@ -297,7 +297,7 @@ def test_pdf_without_backends(tmp_path, without_backends):
     data = Converter().convert(path)
 
     assert data["errors"] == [
-        "a.pdf: ConversionError: The pypdfium2 PDF backend isn't installed: pip install pypdfium2 pillow"
+        "a.pdf: UnavailableError: The pypdfium2 PDF backend isn't installed: pip install pypdfium2 pillow"
     ]
 
 
@@ -453,3 +453,29 @@ def test_cache_key_by_format(tmp_path, monkeypatch):
     assert new_entries("a.txt", b"Text") == 1
     assert new_entries("a.docx", b"PK\x03\x04") == 2
     assert new_entries("a.zip", b"PK\x03\x04") == 2
+
+
+def test_cache_without_unavailable_tool(tmp_path, monkeypatch):
+    monkeypatch.setattr(nutcracker.word, "which", lambda *_: None)
+    path = tmp_path / "a.doc"
+    path.write_bytes(b"\xd0\xcf\x11\xe0")
+    converter = Converter(cache_dir=tmp_path / "cache")
+
+    data = converter.convert(path)
+
+    # The missing tool is reported, and the conversion is tried again once it's installed.
+    assert data["errors"] == [
+        "a.doc: UnavailableError: textutil (macOS) or LibreOffice is needed to convert .doc files"
+    ]
+    assert not list((tmp_path / "cache").glob("conversion/*/*.json"))
+
+
+def test_cache_with_failure(tmp_path):
+    path = tmp_path / "a.xml"
+    path.write_text("<a>")
+    converter = Converter(cache_dir=tmp_path / "cache")
+
+    converter.convert(path)
+
+    # A file that fails to convert fails every time, so its failure is cached.
+    assert len(list((tmp_path / "cache").glob("conversion/*/*.json"))) == 1

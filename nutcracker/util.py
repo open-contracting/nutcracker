@@ -1,11 +1,12 @@
 """Helpers, and the formats that this package converts."""
 
+import contextvars
 import hashlib
 import re
 import shutil
 import subprocess
 
-from nutcracker.exceptions import ConversionError
+from nutcracker.exceptions import UnavailableError
 
 ARCHIVES = {".zip", ".7z", ".rar", ".001"}
 #: Images are OCR'd like pages without a text layer.
@@ -17,14 +18,27 @@ CONVERTIBLE |= {".xml", ".txt", ".pptx"} | IMAGES
 WORD_RE = re.compile(r"[^\W\d_]{3,}")
 
 
+#: Whether a tool that the current conversion needs was unavailable. Such a conversion isn't cached, so that it's
+#: tried again once the tool is installed.
+UNAVAILABLE = contextvars.ContextVar("unavailable", default=False)
+
+
+def unavailable(message):
+    """Return an :class:`~nutcracker.exceptions.UnavailableError` to raise, and mark the conversion as not to cache."""
+    UNAVAILABLE.set(True)
+    return UnavailableError(message)
+
+
 def run(args, timeout=600, **kwargs):
-    """Run a command and return its result, or raise :class:`~nutcracker.exceptions.ConversionError` if missing."""
+    """Run a command and return its result, or raise :class:`~nutcracker.exceptions.UnavailableError`."""
     try:
         return subprocess.run(  # noqa: S603 # converters called in this package
             args, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL, check=False, **kwargs
         )
     except FileNotFoundError as e:
-        raise ConversionError(f"{args[0]} is not installed") from e
+        raise unavailable(f"{args[0]} is not installed") from e
+    except subprocess.TimeoutExpired as e:
+        raise unavailable(f"{args[0]} didn't finish in {timeout} s") from e
 
 
 def which(*commands):

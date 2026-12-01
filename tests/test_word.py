@@ -153,7 +153,7 @@ def test_doc_without_word_converters(tmp_path, monkeypatch):
     data = Converter().convert(path)
 
     assert data["errors"] == [
-        "a.doc: ConversionError: textutil (macOS) or LibreOffice is needed to convert .doc files"
+        "a.doc: UnavailableError: textutil (macOS) or LibreOffice is needed to convert .doc files"
     ]
 
 
