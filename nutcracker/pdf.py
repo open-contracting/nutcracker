@@ -19,8 +19,11 @@ THIN_LAYER_CHARS = 400
 MIN_OCR_WORDS = 3
 # Pages larger than A3 (1191 pt) are drawings or maps, which aren't worth OCR.
 DRAWING_POINTS = 1300
-# A word box taller than this many times its font size isn't checked for strikes.
-TALL_WORD = 3
+# A word box taller than this many times its font size isn't checked for strikes. In the corpus, 99.99% of words' boxes
+# are under 1.8 times their font size.
+TALL_WORD = 2
+# Or, without a font size, than this many times the page's median word height, which headings make vary more.
+TALL_WORD_MEDIAN = 3
 # Part of the OCR store's key, with the tools' versions: bump it when the resolution or the steps change.
 # 1: Tesseract with the Polish model, 300 dpi greyscale, both readings when orientation detection suggests a rotation.
 OCR_VERSION = 1
@@ -148,7 +151,10 @@ def struck_text(page):
     heights = sorted(y1 - y0 for _, y0, _, y1, *_ in page_words)
     median = heights[len(heights) // 2] if heights else 0
     flags = [
-        not rotated and y1 - y0 <= TALL_WORD * (size or median) and struck(x0, y0, x1, y1) and wordlike(word)
+        not rotated
+        and y1 - y0 <= (TALL_WORD * size if size else TALL_WORD_MEDIAN * median)
+        and struck(x0, y0, x1, y1)
+        and wordlike(word)
         for x0, y0, x1, y1, word, _, rotated, size in page_words
     ]
     if not any(flags):
