@@ -431,3 +431,25 @@ def test_tools_office_converter(monkeypatch, soffice, choice, expected):
 def test_office_converter_unknown():
     with pytest.raises(ConversionError, match=r"^Unknown office converter 'word': choose from libreoffice, textutil$"):
         Converter(office_converter="word")
+
+
+def test_cache_key_by_format(tmp_path, monkeypatch):
+    versions = {"nutcracker": 3, "pdf": "pypdfium2 5", "ocr": None, "pandoc": "pandoc 3"}
+    monkeypatch.setattr(nutcracker, "tools", lambda *_: versions)
+    converter = Converter(cache_dir=tmp_path / "cache")
+    cached = tmp_path / "cache" / "conversion"
+
+    def new_entries(name, content):
+        path = tmp_path / name
+        path.write_bytes(content)
+        before = len(list(cached.glob("*/*.json")))
+        versions["pandoc"] = "pandoc 3"
+        converter.convert(path)
+        versions["pandoc"] = "pandoc 4"
+        converter.convert(path)
+        return len(list(cached.glob("*/*.json"))) - before
+
+    # A text file's key doesn't have pandoc's version; a Word document's and an archive's do.
+    assert new_entries("a.txt", b"Text") == 1
+    assert new_entries("a.docx", b"PK\x03\x04") == 2
+    assert new_entries("a.zip", b"PK\x03\x04") == 2

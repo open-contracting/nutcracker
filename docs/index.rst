@@ -194,7 +194,7 @@ Output
 Caching
 ~~~~~~~
 
-With ``cache_dir``, a conversion is cached by the files' names and contents (SHA-256), whether OCR is on, Nutcracker's output version, and the versions of the tools and libraries that shape its output. A new version of any of these is a cache miss. The output version changes only with releases that can change the output.
+With ``cache_dir``, a conversion is cached by the files' names and contents (SHA-256), whether OCR is on, Nutcracker's output version, and the versions of the tools and libraries that shape its output: for a file, those its format needs (pandoc for a .docx, the PDF library and Tesseract for a PDF); for an archive, all of them, as its members are known only once it's opened. A new version of any of these is a cache miss. The output version changes only with releases that can change the output.
 
 With ``ocr_dir``, OCR text is stored by page, by the file's content and by the versions of Tesseract, its models and MuPDF. A file keeps its OCR text if it is renamed or repacked in another archive.
 

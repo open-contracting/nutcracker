@@ -162,6 +162,23 @@ def textutil_version():
     return platform.mac_ver()[0] if which("textutil") else None
 
 
+def format_tools(suffix):
+    """Return the keys of :func:`tools` whose versions shape the output for a format, by its suffix."""
+    if suffix == ".pdf" or suffix in IMAGES:
+        return {"pdf", "ocr"}
+    if suffix in {".docx", ".docm", ".pptx", ".html", ".htm"}:
+        return {"pandoc"}
+    if suffix in {".doc", ".rtf", ".odt"}:
+        return {"office converter", "pandoc"}
+    if suffix == ".ods":
+        return {"office converter", "openpyxl"}
+    if suffix in {".xlsx", ".xlsm"}:
+        return {"openpyxl"}
+    if suffix == ".xls":
+        return {"xlrd"}
+    return set()
+
+
 def libreoffice_version():
     """Return LibreOffice's version, or ``None`` if it isn't installed."""
     return first_line([which("soffice", "libreoffice") or "soffice", "--version"])
@@ -413,7 +430,13 @@ class Converter:
         if self.cache_dir is None:
             return None
         files = [[names.get(p, p.name), digests.get(p) or self._digest(p)] for p in paths]
-        key = {"files": files, "ocr": self.ocr, "tools": tools(self.ocr, self.pdf_backend, self.office_converter)}
+        versions = tools(self.ocr, self.pdf_backend, self.office_converter)
+        # A file's key has only the tools its format needs, so that, for example, a new pandoc doesn't invalidate PDFs.
+        # An archive's members are known only once it's opened, so its key has every tool.
+        if Path(files[0][0]).suffix.lower() not in ARCHIVES:
+            wanted = format_tools(sniff(paths[0]) or paths[0].suffix.lower())
+            versions = {key: value for key, value in versions.items() if key == "nutcracker" or key in wanted}
+        key = {"files": files, "ocr": self.ocr, "tools": versions}
         key = json.dumps(key, ensure_ascii=False)
         key = hashlib.sha256(key.encode()).hexdigest()
         return self.cache_dir / "conversion" / key[:2] / f"{key}.json"
