@@ -20,6 +20,7 @@ ROMAN += [(50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, 
 
 def convert_pandoc(path, fmt):
     use("pandoc")
+    # Grid tables, as models read cells by their alignment: https://github.com/open-contracting/nutcracker/issues/10
     result = run(["pandoc", "-f", fmt, "-t", "plain", "--wrap=none", "--eol=lf", str(path)])
     if result.returncode:
         raise ConversionError(result.stderr.decode("utf-8", "replace")[:200])
