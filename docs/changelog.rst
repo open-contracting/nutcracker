@@ -1,7 +1,7 @@
 Changelog
 =========
 
-0.0.5 (Unreleased)
+0.0.5 (2026-12-01)
 ------------------
 
 Added
@@ -13,7 +13,7 @@ Added
 Changed
 ~~~~~~~
 
--  7-Zip extracts archives with one thread, by default. With a thread per core, it took up to 1.6 GB of memory for a 7z archive, instead of 37 MB, and was about 3 times faster only on 7z archives compressed with several threads.
+-  7-Zip extracts archives with one thread, by default. With a thread for each of 8 cores, it took up to 1.6 GB of memory for a 7z archive, instead of 37 MB, and was about 3 times faster only on 7z archives compressed with several threads.
 
 0.0.4 (2026-12-01)
 ------------------
