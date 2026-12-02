@@ -89,6 +89,30 @@ def test_docx_strikethrough(tmp_path):
 
 
 @requires_pandoc
+def test_docx_tracked_changes(tmp_path):
+    path = tmp_path / "tracked.docx"
+    write_docx(
+        path,
+        "<w:p><w:r><w:t xml:space='preserve'>Within </w:t></w:r>"
+        "<w:del w:id='1' w:author='a'><w:r><w:delText xml:space='preserve'>14 </w:delText></w:r></w:del>"
+        "<w:bookmarkStart w:id='0' w:name='x'/>"
+        "<w:del w:id='2' w:author='a'><w:r><w:delText>days</w:delText></w:r></w:del>"
+        "<w:ins w:id='3' w:author='a'><w:r><w:t>30</w:t></w:r>"
+        "<w:del w:id='4' w:author='b'><w:r><w:delText xml:space='preserve'> or 40</w:delText></w:r></w:del></w:ins>"
+        "<w:ins w:id='5' w:author='a'><w:r><w:t xml:space='preserve'> days</w:t></w:r></w:ins>"
+        "<w:r><w:t xml:space='preserve'> of </w:t></w:r>"
+        "<w:moveFrom w:id='6' w:author='a'><w:r><w:t>signing</w:t></w:r></w:moveFrom>"
+        "<w:r><w:t>.</w:t></w:r></w:p>",
+    )
+
+    data = Converter().convert(path)
+
+    assert data["items"][0]["pages"] == [
+        "Within [usunięto: 14 days][dodano: 30[usunięto: or 40] days] of [usunięto: signing].\n"
+    ]
+
+
+@requires_pandoc
 def test_malformed_docx(tmp_path):
     path = tmp_path / "empty.docx"
     path.write_bytes(b"")

@@ -278,9 +278,53 @@ def label_lists(root, nums, styles, defaults):
             p.insert(0 if ppr is None else list(p).index(ppr) + 1, run_)
 
 
+#: Elements whose runs aren't text, between which runs are grouped.
+NEUTRAL = {wq(tag) for tag in ("bookmarkStart", "bookmarkEnd", "proofErr", "commentRangeStart", "commentRangeEnd")}
+#: Tracked changes' elements, and their markers.
+TRACKED = {wq("del"): "usunięto", wq("moveFrom"): "usunięto", wq("ins"): "dodano", wq("moveTo"): "dodano"}
+
+
+def mark_tracked_changes(root):
+    """Replace tracked deletions and insertions with their runs, in "[usunięto: …]" and "[dodano: …]"."""
+
+    def close(group):
+        if not group:
+            return
+        texts = []
+        for change in group:
+            for el in change.iter():
+                if el.tag == wq("delText"):
+                    el.tag = wq("t")
+                elif el.tag == wq("delInstrText"):
+                    el.tag = wq("instrText")
+            texts += [t for t in change.iter(wq("t")) if t.text]
+        if "".join(t.text for t in texts).strip():
+            texts[0].text = f"[{TRACKED[group[0].tag]}: {texts[0].text}"
+            texts[-1].text = f"{texts[-1].text}]"
+
+    # Inner changes first, as an insertion can contain a deletion.
+    for parent in reversed(list(root.iter())):
+        if any(child.tag in TRACKED for child in parent):
+            group = []
+            for child in list(parent):
+                if child.tag in TRACKED and (not group or TRACKED[child.tag] == TRACKED[group[0].tag]):
+                    group.append(child)
+                elif child.tag in TRACKED:
+                    close(group)
+                    group = [child]
+                elif child.tag not in NEUTRAL:
+                    close(group)
+                    group = []
+            close(group)
+            for child in list(parent):
+                if child.tag in TRACKED:
+                    index = list(parent).index(child)
+                    parent.remove(child)
+                    parent[index:index] = list(child)
+
+
 def mark_strikethrough(root, styles):
     """Wrap each sequence of struck-through runs in "[skreślono: …]"."""
-    neutral = {wq(tag) for tag in ("bookmarkStart", "bookmarkEnd", "proofErr", "commentRangeStart", "commentRangeEnd")}
 
     def struck(run_):
         rpr = run_.find(wq("rPr"))
@@ -309,14 +353,14 @@ def mark_strikethrough(root, styles):
         for child in parent:
             if child.tag == wq("r") and struck(child):
                 group.append(child)
-            elif child.tag not in neutral:
+            elif child.tag not in NEUTRAL:
                 close(group)
                 group = []
         close(group)
 
 
 def label_docx(path, out):
-    """Write a copy of a docx with literal list labels and marked strikethrough, which pandoc otherwise loses."""
+    """Write a copy of a docx with literal list labels, and marked tracked changes and strikethrough."""
     with zipfile.ZipFile(path) as z:
         document = part_targets(z, "").get("officeDocument", "word/document.xml")
         targets = part_targets(z, document)
@@ -334,6 +378,7 @@ def label_docx(path, out):
             if (root := load(kind)) is not None:
                 changed[targets[kind]] = root
         for root in changed.values():
+            mark_tracked_changes(root)
             mark_strikethrough(root, styles)
 
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:

@@ -71,6 +71,8 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, office_converter,
       [page N: no text]     before a page without text, like a scan with OCR off (--no-ocr)
       [page N: drawing]     before a page larger than A3 without text, like a technical drawing
       [skreślono: ...]      around struck-through (deleted) text
+      [usunięto: ...]       around text deleted with Word's tracked changes
+      [dodano: ...]         around text inserted with Word's tracked changes
       ## Sheet: NAME        before each sheet of a spreadsheet
       [previous row repeated N times], [truncated after N of M rows]   in long sheets
 

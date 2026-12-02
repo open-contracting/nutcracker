@@ -4,6 +4,11 @@ Changelog
 0.0.7 (Unreleased)
 ------------------
 
+Added
+~~~~~
+
+-  Text deleted and inserted with Word's tracked changes is wrapped in ``[usunięto: …]`` and ``[dodano: …]``, instead of the changes being accepted, so that a document published with its amendments shown keeps them. Moved text is marked as deleted where it was, and as inserted where it is. Cached conversions of .docx files, and of .doc, .rtf and .odt files converted with LibreOffice, are converted again.
+
 Changed
 ~~~~~~~
 
