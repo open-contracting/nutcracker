@@ -9,6 +9,8 @@ with warnings.catch_warnings():
     import pymupdf
 
 NAME = "pymupdf"
+# The errors from reading a file that's missing or isn't a PDF. PyMuPDF's own errors subclass RuntimeError.
+ERRORS = (RuntimeError, OSError)
 
 
 def version():
@@ -22,10 +24,10 @@ def renderer():
 
 
 class Document:
-    """A PDF or an image, whose pages are :class:`Page`."""
+    """A PDF or an image, from its path or bytes, whose pages are :class:`Page`."""
 
     def __init__(self, path):
-        self._doc = pymupdf.open(path)
+        self._doc = pymupdf.open(stream=path) if isinstance(path, bytes) else pymupdf.open(path)
 
     def __enter__(self):
         return self

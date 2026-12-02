@@ -13,6 +13,8 @@ from pypdfium2 import raw
 from nutcracker.util import words as count_words
 
 NAME = "pypdfium2"
+# The errors from reading a file that's missing or isn't a PDF.
+ERRORS = (pypdfium2.PdfiumError, OSError)
 # Images without a resolution are sized at 96 dpi, as by PyMuPDF.
 DEFAULT_DPI = 96
 # Structure elements whose text ends a line.
@@ -31,7 +33,7 @@ def renderer():
 
 
 class Document:
-    """A PDF, whose pages are :class:`Page`."""
+    """A PDF, from its path or bytes, whose pages are :class:`Page`."""
 
     def __init__(self, path):
         self._pdf = pypdfium2.PdfDocument(path)

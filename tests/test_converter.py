@@ -479,3 +479,20 @@ def test_cache_with_failure(tmp_path):
 
     # A file that fails to convert fails every time, so its failure is cached.
     assert len(list((tmp_path / "cache").glob("conversion/*/*.json"))) == 1
+
+
+def test_pdf_text(tmp_path, pdf_backend):
+    path = tmp_path / "a.pdf"
+    text_pdf(path, "one", "two", "three")
+
+    assert nutcracker.pdf_text(path, pdf_backend=pdf_backend) == ["one\n", "two\n", "three\n"]
+    assert nutcracker.pdf_text(path.read_bytes(), 2, pdf_backend=pdf_backend) == ["one\n", "two\n"]
+
+
+@pytest.mark.parametrize("source", [b"not a pdf", "missing.pdf"])
+def test_pdf_text_error(tmp_path, pdf_backend, source):
+    if isinstance(source, str):
+        source = tmp_path / source
+
+    with pytest.raises(ConversionError):
+        nutcracker.pdf_text(source, pdf_backend=pdf_backend)

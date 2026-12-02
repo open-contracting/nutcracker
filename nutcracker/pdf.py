@@ -56,6 +56,24 @@ def backend(name=None):
         raise unavailable(f"The {name} PDF backend isn't installed: {command}") from e
 
 
+def pdf_text(source, max_pages=None, pdf_backend=None):
+    """
+    Return the text layer of each of a PDF's pages, without OCR or the markers that :func:`nutcracker.render` adds.
+
+    :param source: the PDF's path or bytes
+    :param max_pages: the number of pages to read (default: all)
+    :param pdf_backend: the PDF backend's name (default: pypdfium2)
+    :raises ConversionError: if the PDF can't be read, or the backend isn't installed
+    """
+    module = backend(pdf_backend)
+    try:
+        with module.open_pdf(source) as doc:
+            count = len(doc) if max_pages is None else min(len(doc), max_pages)
+            return [doc[i].text() for i in range(count)]
+    except module.ERRORS as e:
+        raise ConversionError(f"{type(e).__name__}: {e}") from e
+
+
 def open_document(module, path):
     """Open a PDF or an image with a backend."""
     return module.open_image(path) if Path(path).suffix.lower() in IMAGES else module.open_pdf(path)

@@ -160,6 +160,8 @@ From Python:
    for error in data["errors"]:
        print(error)
 
+To read only a PDF's text layer, for example from a crawler, :func:`~nutcracker.pdf_text` takes a path or bytes, and returns each page's text, without OCR or markers.
+
 A file that fails to convert is left out of ``items``, and its error is reported in ``errors``. Members of archives in formats that aren't converted (like CAD drawings) are reported in ``skipped``.
 
 How files are converted

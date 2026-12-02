@@ -2,7 +2,7 @@ API reference
 =============
 
 .. automodule:: nutcracker
-   :members: Converter, render, ARCHIVES, CONVERTIBLE, IMAGES
+   :members: Converter, render, pdf_text, ARCHIVES, CONVERTIBLE, IMAGES
 
 .. automodule:: nutcracker.archive
    :members: list_7z, member_title, rar_codecs, unescape, zip_info_name, zip_is_dir, zip_listing, zip_name

@@ -1,6 +1,14 @@
 Changelog
 =========
 
+0.0.5 (Unreleased)
+------------------
+
+Added
+~~~~~
+
+-  :func:`nutcracker.pdf_text` returns the text layer of each of a PDF's pages, from its path or bytes, without OCR or markers. It raises :class:`~nutcracker.exceptions.ConversionError` if the PDF can't be read.
+
 0.0.4 (2026-12-01)
 ------------------
 

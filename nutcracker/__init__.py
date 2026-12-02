@@ -17,9 +17,10 @@ import xlrd
 
 from nutcracker import archive, pdf, word
 from nutcracker.exceptions import ConversionError
+from nutcracker.pdf import pdf_text
 from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES, UNAVAILABLE, file_digest, link, run, which
 
-__all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "render"]
+__all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "pdf_text", "render"]
 
 # Increment if the same input can give different output, to invalidate cached conversions.
 OUTPUT_VERSION = 3
