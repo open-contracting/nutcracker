@@ -496,3 +496,119 @@ def test_pdf_text_error(tmp_path, pdf_backend, source):
 
     with pytest.raises(ConversionError):
         nutcracker.pdf_text(source, pdf_backend=pdf_backend)
+
+
+def two_page_scan(path):
+    """Write a PDF of two scanned pages."""
+    scanned_pdf(path.with_suffix(".1.pdf"))
+    with pymupdf.open(path.with_suffix(".1.pdf")) as one, pymupdf.open() as doc:
+        doc.insert_pdf(one)
+        doc.insert_pdf(one)
+        doc.save(path)
+
+
+@pytest.fixture
+def queueing(tmp_path, monkeypatch):
+    """Return a function that makes a converter with an OCR queue, and the number of conversions."""
+    calls = []
+    convert = Converter._convert  # noqa: SLF001
+
+    def counted(self, *args):
+        calls.append(args[0])
+        return convert(self, *args)
+
+    monkeypatch.setattr(Converter, "_convert", counted)
+
+    def make(*, queue=True):
+        return Converter(
+            ocr_dir=tmp_path / "ocr",
+            ocr_queue_dir=tmp_path / "queue" if queue else None,
+            cache_dir=tmp_path / "cache",
+        )
+
+    return make, calls
+
+
+@requires_ocr
+def test_ocr_queue_pending(tmp_path, queueing):
+    make, calls = queueing
+    path = tmp_path / "scan.pdf"
+    two_page_scan(path)
+
+    first = make()
+    deferred = first.convert(path)
+    [(queued, indexes)] = first.ocr_queue
+
+    assert indexes == [0, 1]
+    assert len(calls) == 1
+
+    # Converted again before any OCR is saved, as after a restart: the same pages are queued, without converting.
+    again = make()
+
+    assert again.convert(path) == deferred
+    assert again.ocr_queue == [(queued, [0, 1])]
+    assert len(calls) == 1
+
+    # Some OCR is saved, as when a restart interrupts the OCR: only the pages still missing are queued.
+    again.save_ocr(queued.stem, {0: "Pierwsza strona dokumentu przetargowego"})
+    again = make()
+    again.convert(path)
+
+    assert again.stored_ocr_pages(queued.stem) == {0}
+    assert again.ocr_queue == [(queued, [1])]
+    assert len(calls) == 1
+
+    # All OCR is saved: the file is converted, and cached.
+    again.save_ocr(queued.stem, {1: "Druga strona dokumentu przetargowego"})
+    record = next((tmp_path / "cache" / "pending").rglob("*.json"))
+    saved = record.read_text()
+    done = make()
+    data = done.convert(path)
+
+    assert data["items"][0]["flags"] == ["ocr", "ocr"]
+    assert done.ocr_queue == []
+    assert len(calls) == 2
+    assert not record.exists()
+
+    # A pending record left by an interruption after the cache was written is ignored.
+    record.write_text(saved)
+
+    assert make().convert(path) == data
+    assert len(calls) == 2
+
+
+@requires_ocr
+def test_ocr_queue_pending_without_queue(tmp_path, queueing):
+    make, calls = queueing
+    path = tmp_path / "scan.pdf"
+    two_page_scan(path)
+    make().convert(path)
+
+    # Without a queue, the pending record is ignored, and pages missing from the OCR store are OCR'd.
+    data = make(queue=False).convert(path)
+
+    assert data["items"][0]["flags"] == ["ocr", "ocr"]
+    assert len(calls) == 2
+
+
+@requires_ocr
+def test_ocr_queue_pending_file_gone(tmp_path, queueing):
+    make, calls = queueing
+    path = tmp_path / "scan.pdf"
+    two_page_scan(path)
+    first = make()
+    first.convert(path)
+    [(queued, _)] = first.ocr_queue
+    queued.unlink()
+
+    # The queued copy was removed, so the file is converted again, which copies it again.
+    again = make()
+    again.convert(path)
+
+    assert again.ocr_queue == [(queued, [0, 1])]
+    assert queued.exists()
+    assert len(calls) == 2
+
+
+def test_stored_ocr_pages_without_ocr_dir():
+    assert Converter().stored_ocr_pages("0" * 64) == set()

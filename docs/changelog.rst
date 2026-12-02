@@ -1,6 +1,19 @@
 Changelog
 =========
 
+0.0.6 (Unreleased)
+------------------
+
+Added
+~~~~~
+
+-  :meth:`nutcracker.Converter.stored_ocr_pages` returns the indexes of a file's pages in the OCR store.
+
+Changed
+~~~~~~~
+
+-  With ``ocr_queue_dir`` and ``cache_dir``, a file whose pages are queued for OCR isn't converted again until their OCR is saved: converting it again queues the pages still missing, and returns its earlier text. So a restart before the OCR finishes doesn't repeat the conversions. Once the pages' OCR is saved (or without ``ocr_queue_dir``), the file is converted, and cached.
+
 0.0.5 (2026-12-01)
 ------------------
 

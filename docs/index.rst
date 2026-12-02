@@ -213,7 +213,7 @@ With ``cache_dir``, a conversion is cached by the files' names and contents (SHA
 
 With ``ocr_dir``, OCR text is stored by page, by the file's content and by the versions of Tesseract, its models and MuPDF. A file keeps its OCR text if it is renamed or repacked in another archive.
 
-To OCR many files in parallel, set ``ocr_queue_dir`` and convert the files: pages missing from the OCR store are queued in :attr:`~nutcracker.Converter.ocr_queue` instead of OCR'd. Then, OCR them in parallel with :meth:`~nutcracker.Converter.ocr_pages` and :meth:`~nutcracker.Converter.save_ocr`, and convert the files again without ``ocr_queue_dir``.
+To OCR many files in parallel, set ``ocr_queue_dir`` and convert the files: pages missing from the OCR store are queued in :attr:`~nutcracker.Converter.ocr_queue` instead of OCR'd. Then, OCR them in parallel with :meth:`~nutcracker.Converter.ocr_pages` and :meth:`~nutcracker.Converter.save_ocr`, and convert the files again without ``ocr_queue_dir``. With ``cache_dir``, converting a file again before its pages' OCR is saved, for example after a restart, only queues the pages still missing, without converting the file.
 
 .. toctree::
    :caption: Contents

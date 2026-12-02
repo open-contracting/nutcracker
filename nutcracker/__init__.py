@@ -257,7 +257,9 @@ class Converter:
     :param tmp_dir: a directory for temporary files, like extracted archive members (default: the system's)
     :param ocr_queue_dir: if set, the pages missing from the OCR store aren't OCR'd. Instead, their files are copied
         to this directory, named by digest, and ``(path, page indexes)`` is appended to :attr:`ocr_queue`. Use
-        :meth:`ocr_pages` and :meth:`save_ocr` to OCR them in parallel, then convert the files again.
+        :meth:`ocr_pages` and :meth:`save_ocr` to OCR them in parallel, then convert the files again. With
+        ``cache_dir``, a file converted again while pages are still missing isn't converted: its pages still missing
+        are queued again, and its earlier text is returned.
     :param pdf_backend: the library that reads PDFs and images: ``"pypdfium2"`` (default) or ``"pymupdf"``
     :param office_converter: the program that converts .doc, .rtf, .odt and .ods files: ``"libreoffice"`` or
         ``"textutil"`` (macOS) (default: LibreOffice if installed, else textutil)
@@ -314,6 +316,9 @@ class Converter:
         cache = self._cache_path([path, *parts], names, digests or {})
         if cache and cache.exists():
             return json.loads(cache.read_text(encoding="utf-8"))
+        pending = cache and self.cache_dir / "pending" / cache.parent.name / cache.name
+        if pending and self.ocr_queue_dir is not None and (data := self._requeue(pending)) is not None:
+            return data
         queued = len(self.ocr_queue)
         token = UNAVAILABLE.set(False)
         try:
@@ -321,10 +326,41 @@ class Converter:
             missing = UNAVAILABLE.get()
         finally:
             UNAVAILABLE.reset(token)
-        # A conversion is cached unless it lacks the queued pages' OCR, or a tool it needed was unavailable.
-        if cache and len(self.ocr_queue) == queued and not missing:
-            write_atomic(cache, json.dumps(data, ensure_ascii=False))
+        # A conversion is cached unless a tool it needed was unavailable, or it lacks the queued pages' OCR, in which
+        # case it's pending. The pending record is removed after the cache is written, so that one always exists.
+        if cache and not missing:
+            if len(self.ocr_queue) == queued:
+                write_atomic(cache, json.dumps(data, ensure_ascii=False))
+                pending.unlink(missing_ok=True)
+            else:
+                queue = [[file.name, indexes] for file, indexes in self.ocr_queue[queued:]]
+                write_atomic(pending, json.dumps({"data": data, "queue": queue}, ensure_ascii=False))
         return data
+
+    def stored_ocr_pages(self, digest):
+        """Return the indexes of a file's pages in the OCR store, by its SHA-256."""
+        if self.ocr_dir is None:
+            return set()
+        store = self._ocr_store(digest)
+        return {int(i) for i in json.loads(store.read_text(encoding="utf-8"))} if store.exists() else set()
+
+    def _requeue(self, pending):
+        """Return a pending conversion and queue its missing pages, or ``None`` if none is left or a copy is gone."""
+        if not pending.exists():
+            return None
+        record = json.loads(pending.read_text(encoding="utf-8"))
+        queue = []
+        for name, indexes in record["queue"]:
+            file = self.ocr_queue_dir / name
+            if not file.exists():
+                return None
+            stored = self.stored_ocr_pages(file.stem)
+            if missing := [i for i in indexes if i not in stored]:
+                queue.append((file, missing))
+        if not queue:
+            return None
+        self.ocr_queue.extend(queue)
+        return record["data"]
 
     def ocr_pages(self, path, indexes):
         """Return ``{page index: OCR text}`` for pages of a PDF or image, without using the OCR store."""
