@@ -255,8 +255,9 @@ class Converter:
     :param ocr_dir: a directory in which to store OCR text, by the file's contents and the OCR tools' versions
     :param ocr: whether to OCR pages without a text layer, and images
     :param tmp_dir: a directory for temporary files, like extracted archive members (default: the system's)
-    :param ocr_queue_dir: if set, the pages missing from the OCR store aren't OCR'd. Instead, their files are copied
-        to this directory, named by digest, and ``(path, page indexes)`` is appended to :attr:`ocr_queue`. Use
+    :param ocr_queue_dir: if set, the pages missing from the OCR store aren't OCR'd. Instead, their files are linked
+        into this directory (or copied, if archive members), named by digest, and ``(path, page indexes)`` is
+        appended to :attr:`ocr_queue`. A linked file must stay in place until its pages are OCR'd. Use
         :meth:`ocr_pages` and :meth:`save_ocr` to OCR them in parallel, then convert the files again. With
         ``cache_dir``, a file converted again while pages are still missing isn't converted: its pages still missing
         are queued again, and its earlier text is returned.
@@ -458,12 +459,16 @@ class Converter:
         stored = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
         missing = [i for i in indexes if str(i) not in stored]
         if missing and self.ocr_queue_dir is not None:
-            # The file is copied, as an archive member's extracted file is deleted after conversion.
+            # An archive member is copied, as its extracted file is deleted after conversion. Another file is linked.
             queued = self.ocr_queue_dir / f"{digest}{path.suffix.lower()}"
             if not queued.exists():
                 queued.parent.mkdir(parents=True, exist_ok=True)
                 partial = queued.with_suffix(f".{os.getpid()}.tmp")
-                shutil.copyfile(path, partial)
+                partial.unlink(missing_ok=True)
+                if path.resolve().is_relative_to(tmp.resolve()):
+                    shutil.copyfile(path, partial)
+                else:
+                    link(path, partial)
                 partial.replace(queued)
             self.ocr_queue.append((queued, missing))
             return {i: stored[str(i)] for i in indexes if str(i) in stored}

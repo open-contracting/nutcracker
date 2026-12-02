@@ -612,3 +612,25 @@ def test_ocr_queue_pending_file_gone(tmp_path, queueing):
 
 def test_stored_ocr_pages_without_ocr_dir():
     assert Converter().stored_ocr_pages("0" * 64) == set()
+
+
+@requires_ocr
+def test_ocr_queue_links_files_and_copies_members(tmp_path):
+    path = tmp_path / "scan.pdf"
+    scanned_pdf(path)
+    archive = tmp_path / "scans.zip"
+    with zipfile.ZipFile(archive, "w") as z:
+        z.write(path, "member.pdf")
+    other = tmp_path / "other.pdf"
+    scanned_pdf(other, rotate=90)
+    converter = Converter(ocr_dir=tmp_path / "ocr", ocr_queue_dir=tmp_path / "queue")
+
+    converter.convert(other)
+    converter.convert(archive)
+    [(linked, _), (copied, _)] = converter.ocr_queue
+
+    # The file stays in place, so it's linked. The archive member is deleted after conversion, so it's copied.
+    assert linked.is_symlink()
+    assert linked.resolve() == other.resolve()
+    assert not copied.is_symlink()
+    assert copied.read_bytes() == path.read_bytes()

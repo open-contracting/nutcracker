@@ -13,6 +13,7 @@ Changed
 ~~~~~~~
 
 -  With ``ocr_queue_dir`` and ``cache_dir``, a file whose pages are queued for OCR isn't converted again until their OCR is saved: converting it again queues the pages still missing, and returns its earlier text. So a restart before the OCR finishes doesn't repeat the conversions. Once the pages' OCR is saved (or without ``ocr_queue_dir``), the file is converted, and cached.
+-  With ``ocr_queue_dir``, a file with pages to OCR is linked into the queue, instead of copied, unless it's an archive member, which is deleted after conversion. A linked file must stay in place until its pages are OCR'd.
 
 0.0.5 (2026-12-01)
 ------------------
