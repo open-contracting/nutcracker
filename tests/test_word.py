@@ -101,13 +101,22 @@ def test_docx_tracked_changes(tmp_path):
         "<w:del w:id='4' w:author='b'><w:r><w:delText xml:space='preserve'> or 40</w:delText></w:r></w:del></w:ins>"
         "<w:ins w:id='5' w:author='a'><w:r><w:t xml:space='preserve'> days</w:t></w:r></w:ins>"
         "<w:r><w:t xml:space='preserve'> of </w:t></w:r>"
-        "<w:moveFrom w:id='6' w:author='a'><w:r><w:t>signing</w:t></w:r></w:moveFrom>"
-        "<w:r><w:t>.</w:t></w:r></w:p>",
+        "<w:moveFromRangeStart w:id='6' w:name='move1'/>"
+        "<w:moveFrom w:id='7' w:author='a'><w:r><w:t xml:space='preserve'>the </w:t></w:r></w:moveFrom>"
+        "<w:moveFrom w:id='8' w:author='a'><w:r><w:t>contract</w:t></w:r></w:moveFrom>"
+        "<w:moveFromRangeEnd w:id='6'/>"
+        "<w:r><w:t>.</w:t></w:r></w:p>"
+        "<w:p><w:moveToRangeStart w:id='9' w:name='move1'/>"
+        "<w:moveTo w:id='10' w:author='a'><w:r><w:t>the contract</w:t></w:r></w:moveTo>"
+        "<w:moveToRangeEnd w:id='9'/></w:p>",
     )
 
     data = Converter().convert(path)
 
-    assert data["items"][0]["pages"] == ["Within [usunięto: 14 days][dodano: 30 days] of [usunięto: signing].\n"]
+    assert data["items"][0]["pages"][0].split("\n\n") == [
+        "Within [usunięto: 14 days][dodano: 30 days] of [przeniesiono stąd: the contract].",
+        "[przeniesiono tutaj: the contract]\n",
+    ]
 
 
 @requires_pandoc

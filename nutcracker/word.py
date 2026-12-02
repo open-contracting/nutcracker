@@ -282,15 +282,20 @@ def label_lists(root, nums, styles, defaults):
 NEUTRAL = {wq(tag) for tag in ("bookmarkStart", "bookmarkEnd", "proofErr", "commentRangeStart", "commentRangeEnd")}
 NEUTRAL |= {wq(f"{tag}Range{end}") for tag in ("moveFrom", "moveTo") for end in ("Start", "End")}
 #: Tracked changes' elements, and their markers.
-TRACKED = {wq("del"): "usunięto", wq("moveFrom"): "usunięto", wq("ins"): "dodano", wq("moveTo"): "dodano"}
+TRACKED = {
+    wq("del"): "usunięto",
+    wq("ins"): "dodano",
+    wq("moveFrom"): "przeniesiono stąd",
+    wq("moveTo"): "przeniesiono tutaj",
+}
 
 
 def mark_tracked_changes(root):
     """
     Replace tracked deletions and insertions with their runs, wrapping sequences in "[usunięto: …]" or "[dodano: …]".
 
-    Moved text is marked as deleted where it was, and as inserted where it is. Text inserted and then deleted is left
-    out, as it's in neither version.
+    Moved text is wrapped in "[przeniesiono stąd: …]" where it was, and "[przeniesiono tutaj: …]" where it is. Text
+    inserted and then deleted is left out, as it's in neither version.
     """
     for insertion in [el for el in root.iter() if el.tag in {wq("ins"), wq("moveTo")}]:
         for parent in list(insertion.iter()):

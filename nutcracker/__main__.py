@@ -73,6 +73,7 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, office_converter,
       [skreślono: ...]      around struck-through (deleted) text
       [usunięto: ...]       around text deleted with Word's tracked changes
       [dodano: ...]         around text inserted with Word's tracked changes
+      [przeniesiono stąd: ...], [przeniesiono tutaj: ...]   around text moved with Word's tracked changes
       ## Sheet: NAME        before each sheet of a spreadsheet
       [previous row repeated N times], [truncated after N of M rows]   in long sheets
 

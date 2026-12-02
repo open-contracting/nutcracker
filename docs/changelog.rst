@@ -7,7 +7,7 @@ Changelog
 Added
 ~~~~~
 
--  Text deleted and inserted with Word's tracked changes is wrapped in ``[usunięto: …]`` and ``[dodano: …]``, instead of the changes being accepted, so that a document published with its amendments shown keeps them. Moved text is marked as deleted where it was, and as inserted where it is. Text inserted and then deleted, which is in neither version, is left out. Cached conversions of .docx files, and of .doc, .rtf and .odt files converted with LibreOffice, are converted again.
+-  Text deleted and inserted with Word's tracked changes is wrapped in ``[usunięto: …]`` and ``[dodano: …]``, instead of the changes being accepted, so that a document published with its amendments shown keeps them. Moved text is wrapped in ``[przeniesiono stąd: …]`` where it was, and ``[przeniesiono tutaj: …]`` where it is, so that it isn't read as removed and added. Text inserted and then deleted, which is in neither version, is left out. Cached conversions of .docx files, and of .doc, .rtf and .odt files converted with LibreOffice, are converted again.
 
 Changed
 ~~~~~~~

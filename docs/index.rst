@@ -172,7 +172,7 @@ PDF
 Images
   OCR'd like PDF pages.
 Word (.docx, .docm)
-  Converted by pandoc, after list numbers are made literal (as Word displays them), tracked deletions and insertions are wrapped in ``[usunięto: …]`` and ``[dodano: …]``, and struck-through text is wrapped in ``[skreślono: …]``.
+  Converted by pandoc, after list numbers are made literal (as Word displays them), tracked changes are marked (see below), and struck-through text is wrapped in ``[skreślono: …]``.
 Word (.doc), RTF, OpenDocument text (.odt)
   Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first. If LibreOffice doesn't finish in 10 minutes (it loops forever on some files), converted by ``textutil`` if installed, unless ``office_converter="libreoffice"``. The same applies to .ods files.
 Spreadsheets (.xlsx, .xlsm, .xls, .ods)
@@ -200,9 +200,11 @@ Output
 ``[skreślono: …]``
   Around struck-through text: deleted, but still visible. *Skreślono* is Polish for "struck out".
 ``[usunięto: …]``
-  Around text deleted with Word's tracked changes (or moved from there), as in a document that shows its amendments. *Usunięto* is Polish for "deleted".
+  Around text deleted with Word's tracked changes, as in a document that shows its amendments. *Usunięto* is Polish for "deleted".
 ``[dodano: …]``
-  Around text inserted with Word's tracked changes (or moved there). *Dodano* is Polish for "added".
+  Around text inserted with Word's tracked changes. *Dodano* is Polish for "added".
+``[przeniesiono stąd: …]``, ``[przeniesiono tutaj: …]``
+  Around text moved with Word's tracked changes, where it was and where it is. *Przeniesiono stąd* and *przeniesiono tutaj* are Polish for "moved from here" and "moved here".
 ``## Sheet: NAME``
   Before each sheet of a spreadsheet.
 ``[previous row repeated N times]``
