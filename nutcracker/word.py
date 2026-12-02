@@ -286,8 +286,12 @@ TRACKED = {wq("del"): "usunięto", wq("moveFrom"): "usunięto", wq("ins"): "doda
 
 
 def mark_tracked_changes(root):
-    """Replace tracked deletions and insertions with their runs, in "[usunięto: …]" and "[dodano: …]"."""
-    # Text inserted and then deleted is in neither version.
+    """
+    Replace tracked deletions and insertions with their runs, wrapping sequences in "[usunięto: …]" or "[dodano: …]".
+
+    Moved text is marked as deleted where it was, and as inserted where it is. Text inserted and then deleted is left
+    out, as it's in neither version.
+    """
     for insertion in [el for el in root.iter() if el.tag in {wq("ins"), wq("moveTo")}]:
         for parent in list(insertion.iter()):
             for child in [child for child in parent if child.tag in {wq("del"), wq("moveFrom")}]:
