@@ -8,6 +8,12 @@ Added
 ~~~~~
 
 -  :func:`nutcracker.pdf_text` returns the text layer of each of a PDF's pages, from its path or bytes, without OCR or markers. It raises :class:`~nutcracker.exceptions.ConversionError` if the PDF can't be read.
+-  ``Converter(extract_threads=…)`` and ``--extract-threads`` (or ``NUTCRACKER_EXTRACT_THREADS``) set the number of threads with which 7-Zip extracts an archive.
+
+Changed
+~~~~~~~
+
+-  7-Zip extracts archives with one thread, by default. With a thread per core, it took up to 1.6 GB of memory for a 7z archive, instead of 37 MB, and was about 3 times faster only on 7z archives compressed with several threads.
 
 0.0.4 (2026-12-01)
 ------------------

@@ -282,3 +282,17 @@ def test_symbolic_link_outside(tmp_path):
 
     assert {"member": "real.txt", "pages": ["real text"], "flags": [""]} in data["items"]
     assert not any("local text" in page for item in data["items"] for page in item["pages"])
+
+
+@requires_7zip
+@pytest.mark.parametrize("threads", [1, 2])
+def test_7z_extract_threads(tmp_path, threads):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "doc.txt").write_text("text")
+    subprocess.run([seven_zip(), "a", str(tmp_path / "a.7z"), "doc.txt"], cwd=source, capture_output=True, check=True)
+
+    data = Converter(extract_threads=threads).convert(tmp_path / "a.7z")
+
+    assert data["errors"] == []
+    assert data["items"] == [{"member": "doc.txt", "pages": ["text"], "flags": [""]}]

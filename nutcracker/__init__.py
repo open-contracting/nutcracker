@@ -261,6 +261,8 @@ class Converter:
     :param pdf_backend: the library that reads PDFs and images: ``"pypdfium2"`` (default) or ``"pymupdf"``
     :param office_converter: the program that converts .doc, .rtf, .odt and .ods files: ``"libreoffice"`` or
         ``"textutil"`` (macOS) (default: LibreOffice if installed, else textutil)
+    :param extract_threads: the number of threads with which 7-Zip extracts an archive. Each thread can take hundreds
+        of megabytes of memory, and saves time only on 7z archives compressed with several threads.
     :raises ConversionError: if the chosen PDF backend or office converter is unknown or isn't installed
     """
 
@@ -274,6 +276,7 @@ class Converter:
         ocr_queue_dir=None,
         pdf_backend=None,
         office_converter=None,
+        extract_threads=1,
     ):
         if pdf_backend is not None:
             pdf.backend(pdf_backend)
@@ -281,6 +284,7 @@ class Converter:
             word.office_converter(office_converter)
         self.pdf_backend = pdf_backend
         self.office_converter = office_converter
+        self.extract_threads = extract_threads
         self.cache_dir = None if cache_dir is None else Path(cache_dir)
         self.ocr_dir = None if ocr_dir is None else Path(ocr_dir)
         self.ocr = ocr
@@ -346,7 +350,9 @@ class Converter:
                     destination = links / names.get(p, p.name)
                     if not destination.exists():
                         link(p, destination)
-                items = archive.expand_archive(links / name, tmp, state, 1, "", split=bool(parts))
+                items = archive.expand_archive(
+                    links / name, tmp, state, 1, "", split=bool(parts), threads=self.extract_threads
+                )
             else:
                 items = [(None, path)]
             for member, item in items:

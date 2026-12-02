@@ -48,3 +48,24 @@ def test_help():
     # Click keeps the markers' lines as written.
     assert "\n    [skreślono: ...]      around struck-through (deleted) text\n" in result.stdout
     assert "NUTCRACKER_CACHE_DIR" in result.stdout
+
+
+def test_extract_threads(monkeypatch, tmp_path):
+    path = tmp_path / "a.txt"
+    path.write_text("Text")
+    threads = []
+    monkeypatch.setattr("nutcracker.__main__.Converter", lambda **kwargs: threads.append(kwargs["extract_threads"]))
+
+    CliRunner(env={"NUTCRACKER_EXTRACT_THREADS": "2"}).invoke(main, [str(path)])
+    CliRunner().invoke(main, [str(path)])
+
+    assert threads == [2, 1]
+
+
+def test_extract_threads_invalid(tmp_path):
+    path = tmp_path / "a.txt"
+    path.write_text("Text")
+
+    result = CliRunner().invoke(main, [str(path), "--extract-threads", "0"])
+
+    assert result.exit_code == 2

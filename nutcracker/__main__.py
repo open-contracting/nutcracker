@@ -44,9 +44,18 @@ from nutcracker.exceptions import ConversionError
     help="Convert .doc, .rtf, .odt and .ods files with this program (default: LibreOffice if installed, else "
     "textutil).",
 )
+@click.option(
+    "--extract-threads",
+    type=click.IntRange(min=1),
+    default=1,
+    envvar="NUTCRACKER_EXTRACT_THREADS",
+    show_envvar=True,
+    show_default=True,
+    help="Extract archives with this many 7-Zip threads. Each can take hundreds of megabytes of memory.",
+)
 @click.option("--check", is_flag=True, help="Report the installed tools and how each format is converted, and exit.")
 @click.option("--json", "as_json", is_flag=True, help="With --check, report as JSON.")
-def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, office_converter, check, as_json):
+def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, office_converter, extract_threads, check, as_json):
     """
     Convert FILE to text, and print it.
 
@@ -87,6 +96,7 @@ def main(file, parts, no_ocr, cache_dir, ocr_dir, pdf_backend, office_converter,
             ocr=not no_ocr,
             pdf_backend=pdf_backend,
             office_converter=office_converter,
+            extract_threads=extract_threads,
         )
     except ConversionError as e:
         raise click.UsageError(str(e)) from e

@@ -193,7 +193,7 @@ def wanted_member(name, size, state, prefix):
     return False
 
 
-def extract_members(entry, out, state, prefix, split):
+def extract_members(entry, out, state, prefix, split, threads=1):
     """Extract the wanted members of an archive as out/<n><suffix>, returning (display name, path) pairs."""
     if entry.suffix.lower() == ".zip" and not split:
         try:
@@ -223,7 +223,9 @@ def extract_members(entry, out, state, prefix, split):
     listfile = out / ".members"
     listfile.write_text("\n".join(raw for _, raw in wanted), encoding="utf-8")
     target = out / ".x"
-    command = [seven_zip(), "x", "-y", "-bd", "-pnone", "-spd", "-scsUTF-8", f"-o{target}", str(entry), f"@{listfile}"]
+    # 7-Zip reserves about 250 MB of memory per thread to decompress an LZMA2 stream in parallel.
+    command = [seven_zip(), "x", "-y", "-bd", "-pnone", "-spd", "-scsUTF-8", f"-mmt{threads}", f"-o{target}"]
+    command += [str(entry), f"@{listfile}"]
     result = run(command, timeout=1800)
     if result.returncode:
         # Some 7-Zip builds, like Homebrew's and Debian's, list RAR archives but can't decompress them. RARLAB's unrar
@@ -259,13 +261,13 @@ def extract_members(entry, out, state, prefix, split):
     return pairs
 
 
-def expand_archive(entry, tmp, state, depth, prefix, *, split=False):
+def expand_archive(entry, tmp, state, depth, prefix, *, split=False, threads=1):
     """Yield (member name, path) for convertible members, recursing into nested archives."""
     out = Path(tempfile.mkdtemp(dir=tmp))
-    for name, path in extract_members(entry, out, state, prefix, split):
+    for name, path in extract_members(entry, out, state, prefix, split, threads):
         if path.suffix.lower() in ARCHIVES:
             if depth < MAX_DEPTH:
-                yield from expand_archive(path, tmp, state, depth + 1, f"{prefix}{name}/")
+                yield from expand_archive(path, tmp, state, depth + 1, f"{prefix}{name}/", threads=threads)
             else:
                 state["errors"].append(f"{prefix}{name}: nested too deep")
         else:

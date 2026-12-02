@@ -145,7 +145,7 @@ With ``--json``, the report is JSON: ``tools`` (each tool's version, or ``null``
 
 Run ``nutcracker --help`` for options. It describes the formats, the output's markers, the tools that formats need, exit statuses and caching, so that an agent can use the command from it alone. Without installing, run ``uvx --from opencontracting-nutcracker nutcracker --help``.
 
-The ``NUTCRACKER_CACHE_DIR``, ``NUTCRACKER_OCR_DIR``, ``NUTCRACKER_PDF_BACKEND`` and ``NUTCRACKER_OFFICE_CONVERTER`` environment variables set the ``--cache-dir``, ``--ocr-dir``, ``--pdf-backend`` and ``--office-converter`` options, for example to point an agent's skill at a persistent folder. They don't affect the Python API.
+The ``NUTCRACKER_CACHE_DIR``, ``NUTCRACKER_OCR_DIR``, ``NUTCRACKER_PDF_BACKEND``, ``NUTCRACKER_OFFICE_CONVERTER`` and ``NUTCRACKER_EXTRACT_THREADS`` environment variables set the ``--cache-dir``, ``--ocr-dir``, ``--pdf-backend``, ``--office-converter`` and ``--extract-threads`` options, for example to point an agent's skill at a persistent folder. They don't affect the Python API.
 
 From Python:
 
