@@ -280,12 +280,18 @@ def label_lists(root, nums, styles, defaults):
 
 #: Elements whose runs aren't text, between which runs are grouped.
 NEUTRAL = {wq(tag) for tag in ("bookmarkStart", "bookmarkEnd", "proofErr", "commentRangeStart", "commentRangeEnd")}
+NEUTRAL |= {wq(f"{tag}Range{end}") for tag in ("moveFrom", "moveTo") for end in ("Start", "End")}
 #: Tracked changes' elements, and their markers.
 TRACKED = {wq("del"): "usunięto", wq("moveFrom"): "usunięto", wq("ins"): "dodano", wq("moveTo"): "dodano"}
 
 
 def mark_tracked_changes(root):
     """Replace tracked deletions and insertions with their runs, in "[usunięto: …]" and "[dodano: …]"."""
+    # Text inserted and then deleted is in neither version.
+    for insertion in [el for el in root.iter() if el.tag in {wq("ins"), wq("moveTo")}]:
+        for parent in list(insertion.iter()):
+            for child in [child for child in parent if child.tag in {wq("del"), wq("moveFrom")}]:
+                parent.remove(child)
 
     def close(group):
         if not group:
@@ -302,7 +308,7 @@ def mark_tracked_changes(root):
             texts[0].text = f"[{TRACKED[group[0].tag]}: {texts[0].text}"
             texts[-1].text = f"{texts[-1].text}]"
 
-    # Inner changes first, as an insertion can contain a deletion.
+    # Inner changes first, if nested.
     for parent in reversed(list(root.iter())):
         if any(child.tag in TRACKED for child in parent):
             group = []

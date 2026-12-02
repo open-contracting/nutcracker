@@ -107,9 +107,7 @@ def test_docx_tracked_changes(tmp_path):
 
     data = Converter().convert(path)
 
-    assert data["items"][0]["pages"] == [
-        "Within [usunięto: 14 days][dodano: 30[usunięto: or 40] days] of [usunięto: signing].\n"
-    ]
+    assert data["items"][0]["pages"] == ["Within [usunięto: 14 days][dodano: 30 days] of [usunięto: signing].\n"]
 
 
 @requires_pandoc
