@@ -6,7 +6,7 @@ import re
 import shutil
 import subprocess
 
-from nutcracker.exceptions import UnavailableError
+from nutcracker.exceptions import TimeoutConversionError, UnavailableError
 
 ARCHIVES = {".zip", ".7z", ".rar", ".001"}
 #: Images are OCR'd like pages without a text layer.
@@ -37,8 +37,12 @@ def unavailable(message):
     return UnavailableError(message)
 
 
-def run(args, timeout=600, **kwargs):
-    """Run a command and return its result, or raise :class:`~nutcracker.exceptions.UnavailableError`."""
+def run(args, timeout=600, *, cache_timeout=False, **kwargs):
+    """
+    Run a command and return its result, or raise :class:`~nutcracker.exceptions.UnavailableError`.
+
+    :param cache_timeout: raise :class:`~nutcracker.exceptions.TimeoutConversionError` on a timeout, to cache it
+    """
     try:
         return subprocess.run(  # noqa: S603 # converters called in this package
             args, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL, check=False, **kwargs
@@ -46,7 +50,8 @@ def run(args, timeout=600, **kwargs):
     except FileNotFoundError as e:
         raise unavailable(f"{args[0]} is not installed") from e
     except subprocess.TimeoutExpired as e:
-        raise unavailable(f"{args[0]} didn't finish in {timeout} s") from e
+        message = f"{args[0]} didn't finish in {timeout} s"
+        raise (TimeoutConversionError(message) if cache_timeout else unavailable(message)) from e
 
 
 def which(*commands):

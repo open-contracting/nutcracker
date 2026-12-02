@@ -7,7 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 
-from nutcracker.exceptions import ConversionError
+from nutcracker.exceptions import ConversionError, TimeoutConversionError
 from nutcracker.util import run, unavailable, use, which
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -47,7 +47,8 @@ def convert_libreoffice(path, tmp, fmt):
     command = [executable, f"-env:UserInstallation={profile}", "--headless", "--convert-to", fmt, "--outdir", str(out)]
     # LibreOffice's headless backend, as in Anthropic's skills, which run it in Claude's sandbox.
     # https://github.com/anthropics/skills/blob/e4bb5d960d87126ff3b3a8af1a104b7db67560ba/skills/docx/scripts/office/soffice.py
-    result = run([*command, str(path)], env={**os.environ, "SAL_USE_VCLPLUGIN": "svp"})
+    # A timeout is cached, as LibreOffice loops forever on some files.
+    result = run([*command, str(path)], env={**os.environ, "SAL_USE_VCLPLUGIN": "svp"}, cache_timeout=True)
     converted = out / f"{path.stem}.{fmt}"
     if result.returncode or not converted.exists():
         raise ConversionError(f"LibreOffice: {result.stderr.decode('utf-8', 'replace')[:200]}")
@@ -376,16 +377,22 @@ def office_converter(name=None):
     return name
 
 
-def convert_word(path, tmp, converter, fallback=None, portable=None):
+def convert_word(path, tmp, converter, fallback=None, portable=None, *, retry_with_textutil=False):
     """
     Convert a .doc, .rtf or .odt file with an office converter (from :func:`office_converter`), else with ``portable``.
 
     With LibreOffice, the file goes through docx. With textutil, a file with struck-through text goes through docx, to
     mark it, and ``fallback`` converts a file without, instead of textutil.
+
+    :param retry_with_textutil: convert with textutil, if installed, if LibreOffice doesn't finish in time
     """
     if converter == "libreoffice" or not (converter or portable):
-        return convert_docx(convert_libreoffice(path, tmp, "docx"), tmp)
-    if converter is None:
+        try:
+            return convert_docx(convert_libreoffice(path, tmp, "docx"), tmp)
+        except TimeoutConversionError:
+            if not (retry_with_textutil and which("textutil")):
+                raise
+    elif converter is None:
         return portable()
     use("textutil")
     html = run(["textutil", "-convert", "html", "-stdout", str(path)])

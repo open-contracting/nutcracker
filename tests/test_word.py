@@ -1,10 +1,13 @@
 import subprocess
+import sys
 
 import pytest
 
-from nutcracker import Converter
+from nutcracker import Converter, word
+from nutcracker.exceptions import TimeoutConversionError
+from nutcracker.util import UNAVAILABLE, run, use
 from nutcracker.word import format_number, level_label
-from tests import requires_pandoc, requires_word, write_docx
+from tests import requires_pandoc, requires_textutil, requires_word, write_docx
 
 NUMBERING = """
 <w:abstractNum w:abstractNumId="0">
@@ -165,3 +168,53 @@ def test_html(tmp_path):
     data = Converter().convert(path)
 
     assert data["items"][0]["pages"] == ["Title\n\nBody\n"]
+
+
+def test_run_cache_timeout():
+    token = UNAVAILABLE.set(False)
+    try:
+        with pytest.raises(TimeoutConversionError, match=r"didn't finish in 0\.1 s"):
+            run([sys.executable, "-c", "import time; time.sleep(5)"], timeout=0.1, cache_timeout=True)
+        assert not UNAVAILABLE.get()
+    finally:
+        UNAVAILABLE.reset(token)
+
+
+@pytest.fixture
+def libreoffice_timeout(monkeypatch):
+    calls = []
+
+    def convert_libreoffice(path, tmp, fmt):
+        use("libreoffice")
+        calls.append(path.suffix)
+        raise TimeoutConversionError("soffice didn't finish in 600 s")
+
+    monkeypatch.setattr(word, "convert_libreoffice", convert_libreoffice)
+    monkeypatch.setattr(word, "office_converter", lambda name=None: name or "libreoffice")
+    return calls
+
+
+@requires_textutil
+@requires_pandoc
+def test_libreoffice_timeout_textutil(tmp_path, libreoffice_timeout):
+    path = tmp_path / "plain.rtf"
+    path.write_text(r"{\rtf1\ansi Plain text.\par}")
+    converter = Converter(cache_dir=tmp_path / "cache")
+
+    data = converter.convert(path)
+
+    assert data["items"][0]["pages"] == ["Plain text.\n"]
+    assert converter.convert(path) == data
+    assert libreoffice_timeout == [".rtf"]
+
+
+def test_libreoffice_timeout_cached(tmp_path, libreoffice_timeout):
+    path = tmp_path / "plain.rtf"
+    path.write_text(r"{\rtf1\ansi Plain text.\par}")
+    converter = Converter(cache_dir=tmp_path / "cache", office_converter="libreoffice")
+
+    data = converter.convert(path)
+
+    assert data["errors"] == ["plain.rtf: TimeoutConversionError: soffice didn't finish in 600 s"]
+    assert converter.convert(path) == data
+    assert libreoffice_timeout == [".rtf"]

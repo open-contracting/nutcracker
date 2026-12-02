@@ -16,7 +16,7 @@ import openpyxl
 import xlrd
 
 from nutcracker import archive, pdf, word
-from nutcracker.exceptions import ConversionError
+from nutcracker.exceptions import ConversionError, TimeoutConversionError
 from nutcracker.pdf import pdf_text
 from nutcracker.util import (
     ARCHIVES,
@@ -122,10 +122,14 @@ def convert_xls(path, tmp):
     return sheets, [""] * len(sheets)
 
 
-def convert_ods(path, tmp, converter):
-    if converter == "textutil":
-        return word.convert_textutil(path)
-    return convert_xlsx(word.convert_libreoffice(path, tmp, "xlsx"))
+def convert_ods(path, tmp, converter, *, retry_with_textutil=False):
+    if converter != "textutil":
+        try:
+            return convert_xlsx(word.convert_libreoffice(path, tmp, "xlsx"))
+        except TimeoutConversionError:
+            if not (retry_with_textutil and which("textutil")):
+                raise
+    return word.convert_textutil(path)
 
 
 def convert_xml(path):
@@ -568,21 +572,28 @@ class Converter:
                 self._office_converter(),
                 fallback=lambda: word.convert_pandoc(path, "odt"),
                 portable=lambda: word.convert_pandoc(path, "odt"),
+                retry_with_textutil=self._retry_with_textutil(),
             )
         if suffix in {".html", ".htm"}:
             return word.convert_pandoc(path, "html")
         if suffix == ".rtf":
             return word.convert_word(
-                path, tmp, self._office_converter(), portable=lambda: word.convert_pandoc(path, "rtf")
+                path,
+                tmp,
+                self._office_converter(),
+                portable=lambda: word.convert_pandoc(path, "rtf"),
+                retry_with_textutil=self._retry_with_textutil(),
             )
         if suffix == ".doc":
-            return word.convert_word(path, tmp, self._office_converter())
+            return word.convert_word(
+                path, tmp, self._office_converter(), retry_with_textutil=self._retry_with_textutil()
+            )
         if suffix in {".xlsx", ".xlsm"}:
             return convert_xlsx(path)
         if suffix == ".xls":
             return convert_xls(path, tmp)
         if suffix == ".ods":
-            return convert_ods(path, tmp, self._office_converter())
+            return convert_ods(path, tmp, self._office_converter(), retry_with_textutil=self._retry_with_textutil())
         if suffix == ".xml":
             return convert_xml(path)
         return convert_txt(path)
@@ -690,6 +701,10 @@ class Converter:
         if self.tmp_dir:
             self.tmp_dir.mkdir(parents=True, exist_ok=True)
         return tempfile.TemporaryDirectory(dir=self.tmp_dir)
+
+    def _retry_with_textutil(self):
+        """Return whether to convert with textutil if LibreOffice doesn't finish in time."""
+        return self.office_converter != "libreoffice"
 
     def _office_converter(self):
         use("office converter")

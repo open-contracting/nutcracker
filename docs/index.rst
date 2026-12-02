@@ -174,7 +174,7 @@ Images
 Word (.docx, .docm)
   Converted by pandoc, after list numbers are made literal (as Word displays them) and struck-through text is wrapped in ``[skreślono: …]``.
 Word (.doc), RTF, OpenDocument text (.odt)
-  Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first.
+  Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first. If LibreOffice doesn't finish in 10 minutes (it loops forever on some files), converted by ``textutil`` if installed, unless ``office_converter="libreoffice"``. The same applies to .ods files.
 Spreadsheets (.xlsx, .xlsm, .xls, .ods)
   One page per sheet, with tab-separated cells. Runs of identical rows are collapsed, and sheets are truncated after 5,000 rows.
 XML
@@ -209,7 +209,7 @@ Output
 Caching
 ~~~~~~~
 
-With ``cache_dir``, a conversion is cached by the files' names and contents (SHA-256), and the options (OCR, the PDF library and the office converter). Its record has the steps that each file, or archive member, went through, like pandoc or Tesseract, with the versions of Nutcracker's step and of the tool or library. A cached conversion is used if each of its files went through the current versions of its steps. Otherwise, it's converted again, but only an archive's members whose steps changed: for example, a new pandoc reconverts an archive's .docx members, not its PDFs, and a fallback (like LibreOffice for an .xls file that xlrd can't read) is recorded as a step of its own. The archive tools aren't steps, as their versions don't change the extracted files. A conversion that failed because a tool isn't installed or doesn't finish in time isn't cached, so that it's tried again once the tool is installed.
+With ``cache_dir``, a conversion is cached by the files' names and contents (SHA-256), and the options (OCR, the PDF library and the office converter). Its record has the steps that each file, or archive member, went through, like pandoc or Tesseract, with the versions of Nutcracker's step and of the tool or library. A cached conversion is used if each of its files went through the current versions of its steps. Otherwise, it's converted again, but only an archive's members whose steps changed: for example, a new pandoc reconverts an archive's .docx members, not its PDFs, and a fallback (like LibreOffice for an .xls file that xlrd can't read) is recorded as a step of its own. The archive tools aren't steps, as their versions don't change the extracted files. A conversion that failed because a tool isn't installed or doesn't finish in time isn't cached, so that it's tried again once the tool is installed, except a LibreOffice timeout, which is tried again once LibreOffice is updated.
 
 Conversions cached by Nutcracker 0.0.6 or earlier are moved to this layout when their files are converted, without converting them again, with steps that their formats go through. Their errors are converted again, once.
 
