@@ -21,6 +21,9 @@ requires_word = pytest.mark.skipif(
     not any(shutil.which(command) for command in ("textutil", "soffice", "libreoffice")),
     reason="textutil and LibreOffice are not installed",
 )
+requires_libreoffice = pytest.mark.skipif(
+    not any(shutil.which(command) for command in ("soffice", "libreoffice")), reason="LibreOffice is not installed"
+)
 
 
 def has_polish_ocr():

@@ -84,8 +84,11 @@ def convert_xlsx(path):
         wb.close()
 
 
-def convert_xls(path):
-    wb = xlrd.open_workbook(path)
+def convert_xls(path, tmp):
+    try:
+        wb = xlrd.open_workbook(path)
+    except Exception:  # noqa: BLE001 # xlrd fails on some files' strings, with assertions; LibreOffice reads them
+        return convert_xlsx(word.convert_libreoffice(path, tmp, "xlsx"))
     sheets = [sheet_text(sh.name, (sh.row_values(i) for i in range(sh.nrows))) for sh in wb.sheets()]
     return sheets, [""] * len(sheets)
 
@@ -437,7 +440,7 @@ class Converter:
         if suffix in {".xlsx", ".xlsm"}:
             return convert_xlsx(path)
         if suffix == ".xls":
-            return convert_xls(path)
+            return convert_xls(path, tmp)
         if suffix == ".ods":
             return convert_ods(path, tmp, self._office_converter())
         if suffix == ".xml":

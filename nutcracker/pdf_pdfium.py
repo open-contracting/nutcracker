@@ -20,6 +20,8 @@ DEFAULT_DPI = 96
 # Structure elements whose text ends a line.
 BLOCKS = {"P", "H", "H1", "H2", "H3", "H4", "H5", "H6", "LI", "Lbl", "LBody", "TD", "TH", "Caption", "Title"}
 DOTS = re.compile(r"(\.{3,})")
+# A surrogate without its pair, which UTF-8 can't encode.
+SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 def version():
@@ -161,7 +163,7 @@ class Page:
                                 min(c[3] for c in chars),
                                 max(c[2] for c in chars),
                                 max(c[4] for c in chars),
-                                part,
+                                SURROGATE.sub("�", part),
                                 (0, line),
                                 any(c[5] for c in chars),
                                 max(c[6] for c in chars),
@@ -171,6 +173,12 @@ class Page:
 
         for i in range(textpage.count_chars()):
             ch = chr(raw.FPDFText_GetUnicode(textpage.raw, i))
+            # PDFium gives UTF-16 code units: a character outside the BMP is a high surrogate, then a low one.
+            if "\udc00" <= ch <= "\udfff" and current and "\ud800" <= current[-1][0] <= "\udbff":
+                high = current.pop()
+                ch = (high[0] + ch).encode("utf-16-le", "surrogatepass").decode("utf-16-le")
+            else:
+                high = None
             if ch in "\r\n":
                 flush()
                 line += ch == "\n"
@@ -187,17 +195,25 @@ class Page:
             matrix = raw.FS_MATRIX()
             raw.FPDFText_GetMatrix(textpage.raw, i, matrix)
             size = raw.FPDFText_GetFontSize(textpage.raw, i) * math.hypot(matrix.c, matrix.d)
-            current.append(
-                (
-                    "-" if ch == "\x02" else ch,
-                    box.left,
-                    box.right,
-                    height - box.top,
-                    height - box.bottom,
-                    rotated,
-                    size,
-                )
+            char = (
+                "-" if ch == "\x02" else ch,
+                box.left,
+                box.right,
+                height - box.top,
+                height - box.bottom,
+                rotated,
+                size,
             )
+            if high:
+                char = (
+                    ch,
+                    min(high[1], char[1]),
+                    max(high[2], char[2]),
+                    min(high[3], char[3]),
+                    max(high[4], char[4]),
+                    *char[5:],
+                )
+            current.append(char)
             # PDFium marks a hyphen that breaks a word across lines as U+0002, and joins the halves.
             if ch == "\x02":
                 flush()
@@ -283,7 +299,8 @@ class ImageDocument:
         self._image.close()
 
     def __len__(self):
-        return getattr(self._image, "n_frames", 1)
+        # An MPO (like an iPhone's JPEG) has the photo, then frames like depth maps that Pillow can't read.
+        return 1 if self._image.format == "MPO" else getattr(self._image, "n_frames", 1)
 
     def __getitem__(self, index):
         self._image.seek(index)

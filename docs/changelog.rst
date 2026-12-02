@@ -1,6 +1,16 @@
 Changelog
 =========
 
+0.0.7 (Unreleased)
+------------------
+
+Fixed
+~~~~~
+
+-  With pypdfium2, a PDF page that has characters outside Unicode's Basic Multilingual Plane (like mathematical italic letters) and struck-through words is converted, instead of failing to be cached. PDFium gives such a character as two UTF-16 halves, which are now joined.
+-  With pypdfium2, an MPO image (like an iPhone's JPEG) is read as its first frame (the photo), instead of failing on the depth map that follows.
+-  An .xls file that xlrd can't read (it fails on some files' strings) is converted with LibreOffice, if installed.
+
 0.0.6 (2026-12-01)
 ------------------
 

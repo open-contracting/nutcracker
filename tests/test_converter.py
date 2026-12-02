@@ -3,13 +3,14 @@ import zipfile
 from pathlib import PureWindowsPath
 
 import openpyxl
+import PIL.Image
 import pytest
 
 import nutcracker
-from nutcracker import Converter, render, sheet_text, sniff, spellings
+from nutcracker import Converter, pdf_pdfium, render, sheet_text, sniff, spellings
 from nutcracker.exceptions import ConversionError
 from nutcracker.pdf_mupdf import pymupdf  # imported with its warning suppressed
-from tests import requires_ocr
+from tests import requires_libreoffice, requires_ocr
 
 # The base-14 fonts lack Polish letters.
 TEXT = "Zamawiajacy wymaga zlozenia oferty w terminie okreslonym w specyfikacji warunkow zamowienia."
@@ -114,6 +115,52 @@ def test_xlsx(tmp_path):
         "pages": ["## Sheet: First\nPozycja\t10", "## Sheet: Second\nx"],
         "flags": ["", ""],
     }
+
+
+@requires_libreoffice
+def test_xls_unreadable_by_xlrd(tmp_path, monkeypatch):
+    def fail(path):
+        raise AssertionError
+
+    path = tmp_path / "a.xlsx"
+    wb = openpyxl.Workbook()
+    wb.active.title = "First"
+    wb.active.append(["Pozycja", 10])
+    wb.save(path)
+    path = path.rename(tmp_path / "a.xls")
+    monkeypatch.setattr(nutcracker.xlrd, "open_workbook", fail)
+
+    data = Converter().convert(path)
+
+    assert data["items"][0]["pages"] == ["## Sheet: First\nPozycja\t10"]
+
+
+def test_pdf_surrogates(tmp_path, monkeypatch):
+    path = tmp_path / "a.pdf"
+    text_pdf(path, "ab c")
+    # U+1D44A (mathematical italic W) as UTF-16, then a high surrogate without its low one.
+    units = {"a": 0xD835, "b": 0xDC4A, "c": 0xD835}
+    get_unicode = pdf_pdfium.raw.FPDFText_GetUnicode
+    monkeypatch.setattr(
+        pdf_pdfium.raw,
+        "FPDFText_GetUnicode",
+        lambda textpage, i: units.get(chr(code := get_unicode(textpage, i)), code),
+    )
+
+    with pdf_pdfium.open_pdf(path) as doc:
+        words = doc[0].words()
+
+    assert [w[4] for w in words] == ["\U0001d44a", "�"]
+    assert words[0][2] > words[0][0]
+
+
+def test_image_mpo(tmp_path):
+    path = tmp_path / "a.jpg"
+    PIL.Image.new("L", (10, 10)).save(path, "MPO", save_all=True, append_images=[PIL.Image.new("L", (10, 10))])
+
+    with pdf_pdfium.open_image(path) as doc:
+        assert len(doc) == 1
+        assert doc[0].size == (7.5, 7.5)
 
 
 def test_error(tmp_path):
