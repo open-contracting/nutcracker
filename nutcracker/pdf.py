@@ -4,6 +4,7 @@ import functools
 import hashlib
 import importlib
 import json
+import os
 import re
 from pathlib import Path
 
@@ -79,6 +80,9 @@ def open_document(module, path):
     return module.open_image(path) if Path(path).suffix.lower() in IMAGES else module.open_pdf(path)
 
 
+# Tesseract built with OpenMP (like Debian's and Ubuntu's) runs threads that compete with parallel OCR processes.
+TESSERACT_ENV = {**os.environ, "OMP_THREAD_LIMIT": os.environ.get("OMP_THREAD_LIMIT", "1")}
+
 #: Tesseract's models that OCR needs: Polish, and orientation detection.
 MODELS = ("pol", "osd")
 
@@ -112,7 +116,8 @@ def render_page(page, png, rotate=0):
 
 def rotation(png):
     """Return the clockwise rotation, in degrees, that Tesseract's orientation detection gives a rendered page."""
-    osd = run(["tesseract", str(png), "-", "--psm", "0"], timeout=300).stdout.decode("utf-8", "replace")
+    result = run(["tesseract", str(png), "-", "--psm", "0"], timeout=300, env=TESSERACT_ENV)
+    osd = result.stdout.decode("utf-8", "replace")
     rotate = re.search(r"Rotate: (\d+)", osd)
     confidence = re.search(r"Orientation confidence: ([\d.]+)", osd)
     return int(rotate[1]) if rotate and confidence and float(confidence[1]) > 2 else 0
@@ -122,7 +127,7 @@ def tesseract(png, tmp):
     """Return a rendered page's text and its confidence: the sum of the confidences (0-1) of its words."""
     # Variables, not the txt and tsv config files, which a TESSDATA_PREFIX folder might lack.
     outputs = ["-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1"]
-    run(["tesseract", str(png), str(tmp / "ocr"), "-l", "pol", *outputs], timeout=300)
+    run(["tesseract", str(png), str(tmp / "ocr"), "-l", "pol", *outputs], timeout=300, env=TESSERACT_ENV)
     confidence = 0.0
     for line in (tmp / "ocr.tsv").read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
         fields = line.split("\t")

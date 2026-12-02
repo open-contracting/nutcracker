@@ -14,6 +14,7 @@ Changed
 
 -  With ``ocr_queue_dir`` and ``cache_dir``, a file whose pages are queued for OCR isn't converted again until their OCR is saved: converting it again queues the pages still missing, and returns its earlier text. So a restart before the OCR finishes doesn't repeat the conversions. Once the pages' OCR is saved (or without ``ocr_queue_dir``), the file is converted, and cached.
 -  With ``ocr_queue_dir``, a file with pages to OCR is linked into the queue, instead of copied, unless it's an archive member, which is deleted after conversion. A linked file must stay in place until its pages are OCR'd.
+-  Tesseract runs with one OpenMP thread (``OMP_THREAD_LIMIT=1``), unless ``OMP_THREAD_LIMIT`` is set. Tesseract built with OpenMP, like Ubuntu's, starts a thread per core. On 16 scanned pages in Ubuntu 24.04 with 8 cores, 4 OCR processes in parallel took 6.5 s instead of 43–47 s; one process took 22 s instead of 20 s. The text is the same.
 
 0.0.5 (2026-12-01)
 ------------------
