@@ -18,12 +18,39 @@ import xlrd
 from nutcracker import archive, pdf, word
 from nutcracker.exceptions import ConversionError
 from nutcracker.pdf import pdf_text
-from nutcracker.util import ARCHIVES, CONVERTIBLE, IMAGES, UNAVAILABLE, file_digest, link, run, which
+from nutcracker.util import (
+    ARCHIVES,
+    CONVERTIBLE,
+    IMAGES,
+    STEPS_USED,
+    UNAVAILABLE,
+    file_digest,
+    link,
+    run,
+    use,
+    which,
+)
 
 __all__ = ["ARCHIVES", "CONVERTIBLE", "IMAGES", "Converter", "pdf_text", "render"]
 
-# Increment if the same input can give different output, to invalidate cached conversions.
-OUTPUT_VERSION = 3
+# The version of the cache's layout. 4: records have the steps that each item and error went through.
+OUTPUT_VERSION = 4
+#: The steps that shape a file's text, and their versions. Increment a step's version if the same input can give
+#: different output through it, to invalidate the cached conversions that went through it.
+STEPS = {
+    "pdf": 1,
+    "ocr": 1,
+    "pandoc": 1,
+    "docx": 1,
+    "libreoffice": 1,
+    "textutil": 1,
+    "office converter": 1,
+    "sheet": 1,
+    "openpyxl": 1,
+    "xlrd": 1,
+    "xml": 1,
+    "text": 1,
+}
 
 # Counted after collapsing repeated rows. Sheets longer than this are data (traffic counts, address lists), and the
 # marker gives the total.
@@ -75,6 +102,7 @@ def sheet_text(name, rows):
 
 
 def convert_xlsx(path):
+    use("openpyxl", "sheet")
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     try:
         return [sheet_text(ws.title, ws.iter_rows(values_only=True)) for ws in wb.worksheets], [""] * len(
@@ -85,6 +113,7 @@ def convert_xlsx(path):
 
 
 def convert_xls(path, tmp):
+    use("xlrd", "sheet")
     try:
         wb = xlrd.open_workbook(path)
     except Exception:  # noqa: BLE001 # xlrd fails on some files' strings, with assertions; LibreOffice reads them
@@ -100,11 +129,13 @@ def convert_ods(path, tmp, converter):
 
 
 def convert_xml(path):
+    use("xml")
     root = ET.parse(path).getroot()  # noqa: S314 # stdlib parser doesn't expand external entities
     return [" ".join(t.strip() for t in root.itertext() if t.strip())], [""]
 
 
 def convert_txt(path):
+    use("text")
     raw = path.read_bytes()
     for encoding in ("utf-8", "cp1250"):
         try:
@@ -167,7 +198,7 @@ def textutil_version():
 
 
 def format_tools(suffix):
-    """Return the keys of :func:`tools` whose versions shape the output for a format, by its suffix."""
+    """Return the keys of :func:`tools` that were in a format's cache key with output version 3, by its suffix."""
     if suffix == ".pdf" or suffix in IMAGES:
         return {"pdf", "ocr"}
     if suffix in {".docx", ".docm", ".pptx", ".html", ".htm"}:
@@ -214,17 +245,16 @@ def office_converter_version(name=None):
 @functools.cache
 def tools(ocr, pdf_backend_name=None, office_converter_name=None):
     """
-    Return the output version, and the versions of the tools and libraries that shape the output.
+    Return the versions of the tools and libraries that shape the output.
 
     :param ocr: whether pages are OCR'd
     :param pdf_backend_name: the PDF backend's name (default: pypdfium2)
     :param office_converter_name: the office converter's name (default: LibreOffice if installed, else textutil)
     """
     # The archive tools aren't listed: their versions don't change the extracted files, and a conversion that failed
-    # for lack of one isn't cached.
+    # for lack of one isn't cached. The keys' order is that of cache keys with output version 3.
     module = pdf_backend(pdf_backend_name)
     return {
-        "nutcracker": OUTPUT_VERSION,
         "ocr": ocr_version(pdf_backend_name) if ocr else None,
         "pdf": f"{module.NAME} {module.version()}" if module else None,
         "pandoc": first_line(["pandoc", "--version"]),
@@ -234,6 +264,51 @@ def tools(ocr, pdf_backend_name=None, office_converter_name=None):
         "openpyxl": package_version("openpyxl"),
         "xlrd": package_version("xlrd"),
     }
+
+
+@functools.cache
+def step_version(step, pdf_backend_name=None, office_converter_name=None):
+    """Return a step's version and its tool's, as recorded in the cache, or ``None`` for an unknown step."""
+    if step not in STEPS:
+        return None
+    if step == "ocr":
+        tool = ocr_version(pdf_backend_name)
+    elif step in {"pdf", "pandoc", "openpyxl", "xlrd"}:
+        tool = tools(ocr=False, pdf_backend_name=pdf_backend_name)[step]
+    elif step == "libreoffice":
+        tool = libreoffice_version()
+    elif step == "textutil":
+        tool = textutil_version()
+    elif step == "office converter":
+        tool = word.office_converter(office_converter_name)
+    else:
+        tool = None
+    return [STEPS[step], tool]
+
+
+def format_steps(suffix, ocr, office_converter_name):
+    """Return the steps that a format's conversion can go through, by its suffix, with an office converter's name."""
+    if suffix == ".pdf" or suffix in IMAGES:
+        return {"pdf", "ocr"} if ocr else {"pdf"}
+    if suffix in {".docx", ".docm"}:
+        return {"pandoc", "docx"}
+    if suffix in {".pptx", ".html", ".htm"}:
+        return {"pandoc"}
+    if suffix in {".doc", ".rtf", ".odt"}:
+        if office_converter_name:
+            return {"office converter", office_converter_name, "pandoc", "docx"}
+        return {"office converter", "pandoc"}
+    if suffix == ".ods":
+        if office_converter_name == "libreoffice":
+            return {"office converter", "libreoffice", "openpyxl", "sheet"}
+        return {"office converter", "textutil"}
+    if suffix in {".xlsx", ".xlsm"}:
+        return {"openpyxl", "sheet"}
+    if suffix == ".xls":
+        return {"xlrd", "sheet"}
+    if suffix == ".xml":
+        return {"xml"}
+    return {"text"}
 
 
 def spellings(path):
@@ -253,8 +328,8 @@ class Converter:
     """
     Convert files and archives to text, page by page.
 
-    :param cache_dir: a directory in which to cache conversions, by the files' names and contents, and the versions of
-        this package and of the tools and libraries that shape its output
+    :param cache_dir: a directory in which to cache conversions, by the files' names and contents and the options,
+        with the steps that each file went through (with their versions), to convert it again if a step changes
     :param ocr_dir: a directory in which to store OCR text, by the file's contents and the OCR tools' versions
     :param ocr: whether to OCR pages without a text layer, and images
     :param tmp_dir: a directory for temporary files, like extracted archive members (default: the system's)
@@ -317,28 +392,36 @@ class Converter:
         path = Path(path)
         parts = [Path(p) for p in parts]
         names = {Path(k): v for k, v in (names or {}).items()}
-        cache = self._cache_path([path, *parts], names, digests or {})
-        if cache and cache.exists():
-            return json.loads(cache.read_text(encoding="utf-8"))
+        digests = digests or {}
+        cache = self._cache_path([path, *parts], names, digests)
+        record = cache and self._read_cache(cache, [path, *parts], names, digests)
+        if record and self._valid(record):
+            return record["data"]
         pending = cache and self.cache_dir / "pending" / cache.parent.name / cache.name
         if pending and self.ocr_queue_dir is not None and (data := self._requeue(pending)) is not None:
             return data
+        # An archive's members whose items or errors are still valid aren't converted again.
+        reusable = {}
+        for earlier in (record, pending and pending.exists() and json.loads(pending.read_text(encoding="utf-8"))):
+            if earlier:
+                reusable |= self._reusable(earlier)
         queued = len(self.ocr_queue)
         token = UNAVAILABLE.set(False)
         try:
-            data = self._convert(path, parts, names)
+            data, steps = self._convert(path, parts, names, reusable)
             missing = UNAVAILABLE.get()
         finally:
             UNAVAILABLE.reset(token)
         # A conversion is cached unless a tool it needed was unavailable, or it lacks the queued pages' OCR, in which
         # case it's pending. The pending record is removed after the cache is written, so that one always exists.
         if cache and not missing:
+            record = {"data": data, **steps}
             if len(self.ocr_queue) == queued:
-                write_atomic(cache, json.dumps(data, ensure_ascii=False))
+                write_atomic(cache, json.dumps(record, ensure_ascii=False))
                 pending.unlink(missing_ok=True)
             else:
                 queue = [[file.name, indexes] for file, indexes in self.ocr_queue[queued:]]
-                write_atomic(pending, json.dumps({"data": data, "queue": queue}, ensure_ascii=False))
+                write_atomic(pending, json.dumps({**record, "queue": queue}, ensure_ascii=False))
         return data
 
     def stored_ocr_pages(self, digest):
@@ -377,9 +460,15 @@ class Converter:
         stored = json.loads(store.read_text(encoding="utf-8")) if store.exists() else {}
         write_atomic(store, json.dumps(stored | {str(i): text for i, text in texts.items()}, ensure_ascii=False))
 
-    def _convert(self, path, parts, names):
+    def _convert(self, path, parts, names, reusable=None):
+        """
+        Return a conversion, and the steps that each of its items and errors went through.
+
+        :param reusable: as from :meth:`_reusable`
+        """
+        reusable = reusable or {}
         state = {"errors": [], "skipped": []}
-        results = []
+        results, item_steps, member_errors = [], [], []
         name = names.get(path, path.name)
         with self._tmp() as tmpdir:
             tmp = Path(tmpdir)
@@ -396,6 +485,16 @@ class Converter:
             else:
                 items = [(None, path)]
             for member, item in items:
+                if member in reusable:
+                    kind, value, steps = reusable[member]
+                    if kind == "item":
+                        results.append(value)
+                        item_steps.append(steps)
+                    else:
+                        member_errors.append((value, {"member": member, "steps": steps}))
+                    continue
+                used, queued = set(), len(self.ocr_queue)
+                token = STEPS_USED.set(used)
                 try:
                     pages, flags = self._convert_file(item, tmp)
                 except Exception as e:  # noqa: BLE001 # one bad file mustn't stop the others
@@ -403,13 +502,54 @@ class Converter:
                     message = str(e)
                     for spelling in spellings(item):
                         message = message.replace(spelling, display)
-                    state["errors"].append(f"{display}: {type(e).__name__}: {message}"[:300])
+                    error = f"{display}: {type(e).__name__}: {message}"[:300]
+                    member_errors.append((error, {"member": member, "steps": self._steps(used, queued)}))
                     continue
+                finally:
+                    STEPS_USED.reset(token)
                 results.append({"member": member, "pages": pages, "flags": flags})
-        # Error messages mustn't vary between runs, so temporary paths are removed.
+                item_steps.append(self._steps(used, queued))
+        # Error messages mustn't vary between runs, so temporary paths are removed. Extraction errors have no steps.
         temporary = re.compile("(?:" + "|".join(map(re.escape, spellings(tmp))) + r")[^\s'\"]*")
-        errors = [temporary.sub("[temporary file]", error) for error in state["errors"]]
-        return {"items": results, "errors": errors, "skipped": state["skipped"]}
+        errors = [(error, None) for error in state["errors"]] + member_errors
+        data = {
+            "items": results,
+            "errors": [temporary.sub("[temporary file]", error) for error, _ in errors],
+            "skipped": state["skipped"],
+        }
+        return data, {"items": item_steps, "errors": [meta for _, meta in errors]}
+
+    def _steps(self, used, queued):
+        """Return the steps that a file's conversion went through, with their versions."""
+        steps = {step: self._step(step) for step in sorted(used)}
+        if len(self.ocr_queue) > queued:
+            # Not a step, so that the item is converted again once its pages' OCR is saved.
+            steps["ocr pending"] = None
+        return steps
+
+    def _step(self, step):
+        return step_version(step, self.pdf_backend, self.office_converter)
+
+    def _valid_steps(self, steps):
+        return all(step in STEPS and value == self._step(step) for step, value in steps.items())
+
+    def _valid(self, record):
+        """Return whether every item and error of a cache record went through the current versions of its steps."""
+        return all(map(self._valid_steps, record["items"])) and all(
+            meta is None or self._valid_steps(meta["steps"]) for meta in record["errors"]
+        )
+
+    def _reusable(self, record):
+        """Return ``{member: (kind, item or error, steps)}`` for a cache record's still valid items and errors."""
+        reusable = {}
+        data = record["data"]
+        for item, steps in zip(data["items"], record.get("items", []), strict=False):
+            if self._valid_steps(steps):
+                reusable.setdefault(item["member"], ("item", item, steps))
+        for error, meta in zip(data["errors"], record.get("errors", []), strict=False):
+            if meta is not None and self._valid_steps(meta["steps"]):
+                reusable.setdefault(meta["member"], ("error", error, meta["steps"]))
+        return reusable
 
     def _convert_file(self, path, tmp):
         suffix = sniff(path) or path.suffix.lower()
@@ -455,6 +595,7 @@ class Converter:
         """
         if not indexes:
             return {}
+        use("ocr")
         if self.ocr_dir is None:
             return {i: pdf.ocr_page(doc[i], tmp) for i in indexes}
         digest = file_digest(path)
@@ -493,9 +634,39 @@ class Converter:
         if self.cache_dir is None:
             return None
         files = [[names.get(p, p.name), digests.get(p) or self._digest(p)] for p in paths]
-        versions = tools(self.ocr, self.pdf_backend, self.office_converter)
-        # A file's key has only the tools its format needs, so that, for example, a new pandoc doesn't invalidate PDFs.
-        # An archive's members are known only once it's opened, so its key has every tool.
+        # The tools' versions are in the record, by the steps that each item went through.
+        options = [self.ocr, self.pdf_backend or "pypdfium2", self.office_converter]
+        key = json.dumps({"version": OUTPUT_VERSION, "files": files, "options": options}, ensure_ascii=False)
+        key = hashlib.sha256(key.encode()).hexdigest()
+        return self.cache_dir / "conversion" / key[:2] / f"{key}.json"
+
+    def _read_cache(self, cache, paths, names, digests):
+        """Return a conversion's cache record, moving it from where output version 3 cached it, or ``None``."""
+        if cache.exists():
+            return json.loads(cache.read_text(encoding="utf-8"))
+        legacy = self._legacy_cache_path(paths, names, digests)
+        if not legacy.exists():
+            return None
+        data = json.loads(legacy.read_text(encoding="utf-8"))
+        converter = word.office_converter(self.office_converter)
+        name = names.get(paths[0], paths[0].name)
+        items = []
+        for item in data["items"]:
+            suffix = Path(item["member"]).suffix.lower() if item["member"] else sniff(paths[0]) or Path(name).suffix
+            steps = format_steps(suffix.lower(), self.ocr, converter)
+            items.append({step: self._step(step) for step in sorted(steps)})
+        # An error's member and steps aren't known, so it's converted again.
+        errors = [{"member": None, "steps": {"version 3": None}} for _ in data["errors"]]
+        record = {"data": data, "items": items, "errors": errors}
+        write_atomic(cache, json.dumps(record, ensure_ascii=False))
+        legacy.unlink()
+        return record
+
+    def _legacy_cache_path(self, paths, names, digests):
+        """Return where output version 3 cached a conversion."""
+        files = [[names.get(p, p.name), digests.get(p) or self._digest(p)] for p in paths]
+        versions = {"nutcracker": 3, **tools(self.ocr, self.pdf_backend, self.office_converter)}
+        # A file's key had only the tools its format needs; an archive's had every tool.
         if Path(files[0][0]).suffix.lower() not in ARCHIVES:
             wanted = format_tools(sniff(paths[0]) or paths[0].suffix.lower())
             versions = {key: value for key, value in versions.items() if key == "nutcracker" or key in wanted}
@@ -521,7 +692,9 @@ class Converter:
         return tempfile.TemporaryDirectory(dir=self.tmp_dir)
 
     def _office_converter(self):
+        use("office converter")
         return word.office_converter(self.office_converter)
 
     def _pdf(self):
+        use("pdf")
         return pdf.backend(self.pdf_backend)

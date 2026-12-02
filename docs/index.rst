@@ -209,7 +209,9 @@ Output
 Caching
 ~~~~~~~
 
-With ``cache_dir``, a conversion is cached by the files' names and contents (SHA-256), whether OCR is on, Nutcracker's output version, and the versions of the tools and libraries that shape its output: for a file, those its format needs (pandoc for a .docx, the PDF library and Tesseract for a PDF); for an archive, all of them, as its members are known only once it's opened. A new version of any of these is a cache miss. The archive tools aren't in the key, as their versions don't change the extracted files. A conversion that failed because a tool isn't installed or doesn't finish in time isn't cached, so that it's tried again once the tool is installed. The output version changes only with releases that can change the output.
+With ``cache_dir``, a conversion is cached by the files' names and contents (SHA-256), and the options (OCR, the PDF library and the office converter). Its record has the steps that each file, or archive member, went through, like pandoc or Tesseract, with the versions of Nutcracker's step and of the tool or library. A cached conversion is used if each of its files went through the current versions of its steps. Otherwise, it's converted again, but only an archive's members whose steps changed: for example, a new pandoc reconverts an archive's .docx members, not its PDFs, and a fallback (like LibreOffice for an .xls file that xlrd can't read) is recorded as a step of its own. The archive tools aren't steps, as their versions don't change the extracted files. A conversion that failed because a tool isn't installed or doesn't finish in time isn't cached, so that it's tried again once the tool is installed.
+
+Conversions cached by Nutcracker 0.0.6 or earlier are moved to this layout when their files are converted, without converting them again, with steps that their formats go through. Their errors are converted again, once.
 
 With ``ocr_dir``, OCR text is stored by page, by the file's content and by the versions of Tesseract, its models and MuPDF. A file keeps its OCR text if it is renamed or repacked in another archive.
 

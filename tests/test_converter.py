@@ -10,7 +10,7 @@ import nutcracker
 from nutcracker import Converter, pdf_pdfium, render, sheet_text, sniff, spellings
 from nutcracker.exceptions import ConversionError
 from nutcracker.pdf_mupdf import pymupdf  # imported with its warning suppressed
-from tests import requires_libreoffice, requires_ocr
+from tests import requires_libreoffice, requires_ocr, requires_pandoc, write_docx
 
 # The base-14 fonts lack Polish letters.
 TEXT = "Zamawiajacy wymaga zlozenia oferty w terminie okreslonym w specyfikacji warunkow zamowienia."
@@ -480,26 +480,88 @@ def test_office_converter_unknown():
         Converter(office_converter="word")
 
 
-def test_cache_key_by_format(tmp_path, monkeypatch):
-    versions = {"nutcracker": 3, "pdf": "pypdfium2 5", "ocr": None, "pandoc": "pandoc 3"}
-    monkeypatch.setattr(nutcracker, "tools", lambda *_: versions)
+@pytest.fixture
+def stepping(monkeypatch):
+    """Return the steps' tool versions, which tests can change, and the names of the files converted."""
+    versions = {"pandoc": "pandoc 3"}
+    converted = []
+    monkeypatch.setattr(nutcracker, "step_version", lambda step, *_: [1, versions.get(step)])
+    convert_file = Converter._convert_file  # noqa: SLF001
+
+    def counting(self, path, tmp):
+        converted.append(path.suffix)
+        return convert_file(self, path, tmp)
+
+    monkeypatch.setattr(Converter, "_convert_file", counting)
+    return versions, converted
+
+
+@requires_pandoc
+def test_cache_steps(tmp_path, stepping):
+    versions, converted = stepping
+    write_docx(tmp_path / "a.docx", "<w:p><w:r><w:t>Umowa</w:t></w:r></w:p>")
+    (tmp_path / "a.txt").write_text("Text")
+    with zipfile.ZipFile(tmp_path / "a.zip", "w") as z:
+        z.write(tmp_path / "a.docx", "a.docx")
+        z.write(tmp_path / "a.txt", "a.txt")
     converter = Converter(cache_dir=tmp_path / "cache")
-    cached = tmp_path / "cache" / "conversion"
+    for name in ("a.txt", "a.docx", "a.zip"):
+        converter.convert(tmp_path / name)
+    data = converter.convert(tmp_path / "a.zip")
+    converted.clear()
 
-    def new_entries(name, content):
-        path = tmp_path / name
-        path.write_bytes(content)
-        before = len(list(cached.glob("*/*.json")))
-        versions["pandoc"] = "pandoc 3"
-        converter.convert(path)
-        versions["pandoc"] = "pandoc 4"
-        converter.convert(path)
-        return len(list(cached.glob("*/*.json"))) - before
+    versions["pandoc"] = "pandoc 4"
+    for name in ("a.txt", "a.docx", "a.zip"):
+        converter.convert(tmp_path / name)
 
-    # A text file's key doesn't have pandoc's version; a Word document's and an archive's do.
-    assert new_entries("a.txt", b"Text") == 1
-    assert new_entries("a.docx", b"PK\x03\x04") == 2
-    assert new_entries("a.zip", b"PK\x03\x04") == 2
+    # Only the files that went through pandoc are converted again, including an archive's member.
+    assert converted == [".docx", ".docx"]
+    assert converter.convert(tmp_path / "a.zip") == data
+    assert len(list((tmp_path / "cache" / "conversion").rglob("*.json"))) == 3
+
+
+@requires_libreoffice
+def test_cache_steps_fallback(tmp_path, monkeypatch, stepping):
+    def fail(path):
+        raise AssertionError
+
+    path = tmp_path / "a.xlsx"
+    openpyxl.Workbook().save(path)
+    path = path.rename(tmp_path / "a.xls")
+    monkeypatch.setattr(nutcracker.xlrd, "open_workbook", fail)
+    converter = Converter(cache_dir=tmp_path / "cache")
+
+    converter.convert(path)
+    record = json.loads(next((tmp_path / "cache" / "conversion").rglob("*.json")).read_text())
+
+    assert list(record["items"][0]) == ["libreoffice", "openpyxl", "sheet", "xlrd"]
+
+
+def test_cache_version_3(tmp_path, stepping):
+    _, converted = stepping
+    with zipfile.ZipFile(tmp_path / "a.zip", "w") as z:
+        z.writestr("a.txt", "Text")
+        z.writestr("b.xml", "<b>")
+    (tmp_path / "c.txt").write_text("Text")
+    converter = Converter(cache_dir=tmp_path / "cache")
+    archive = {
+        "items": [{"member": "a.txt", "pages": ["Cached"], "flags": [""]}],
+        "errors": ["b.xml: ParseError: cached"],
+        "skipped": [],
+    }
+    single = {"items": [{"member": None, "pages": ["Cached"], "flags": [""]}], "errors": [], "skipped": []}
+    legacy = {}
+    for name, data in (("a.zip", archive), ("c.txt", single)):
+        legacy[name] = converter._legacy_cache_path([tmp_path / name], {}, {})  # noqa: SLF001
+        legacy[name].parent.mkdir(parents=True, exist_ok=True)
+        legacy[name].write_text(json.dumps(data))
+
+    # A cached conversion is moved. An archive's cached errors are converted again, but not its items.
+    assert converter.convert(tmp_path / "c.txt") == single
+    assert converter.convert(tmp_path / "a.zip")["items"] == archive["items"]
+    assert converter.convert(tmp_path / "a.zip")["errors"][0].startswith("b.xml: ParseError: no element found")
+    assert converted == [".xml"]
+    assert not any(path.exists() for path in legacy.values())
 
 
 def test_cache_without_unavailable_tool(tmp_path, monkeypatch):

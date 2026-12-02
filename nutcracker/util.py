@@ -21,6 +21,14 @@ WORD_RE = re.compile(r"[^\W\d_]{3,}")
 #: Whether a tool that the current conversion needs was unavailable. Such a conversion isn't cached, so that it's
 #: tried again once the tool is installed.
 UNAVAILABLE = contextvars.ContextVar("unavailable", default=False)
+# The steps (keys of nutcracker.STEPS) that a file's conversion goes through, if they're being recorded.
+STEPS_USED = contextvars.ContextVar("steps_used", default=None)
+
+
+def use(*steps):
+    """Record steps that shape the output of the file being converted."""
+    if (used := STEPS_USED.get()) is not None:
+        used.update(steps)
 
 
 def unavailable(message):

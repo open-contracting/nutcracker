@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 from nutcracker.exceptions import ConversionError
-from nutcracker.util import run, unavailable, which
+from nutcracker.util import run, unavailable, use, which
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -19,6 +19,7 @@ ROMAN += [(50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, 
 
 
 def convert_pandoc(path, fmt):
+    use("pandoc")
     result = run(["pandoc", "-f", fmt, "-t", "plain", "--wrap=none", "--eol=lf", str(path)])
     if result.returncode:
         raise ConversionError(result.stderr.decode("utf-8", "replace")[:200])
@@ -26,6 +27,7 @@ def convert_pandoc(path, fmt):
 
 
 def convert_textutil(path):
+    use("textutil")
     result = run(["textutil", "-convert", "txt", "-stdout", str(path)])
     if result.returncode:
         raise ConversionError(result.stderr.decode("utf-8", "replace")[:200])
@@ -34,6 +36,7 @@ def convert_textutil(path):
 
 def convert_libreoffice(path, tmp, fmt):
     """Convert a file to another format (like "docx") with LibreOffice, and return the new file's path."""
+    use("libreoffice")
     executable = which("soffice", "libreoffice")
     if not executable:
         raise unavailable(f"textutil (macOS) or LibreOffice is needed to convert {path.suffix} files")
@@ -340,6 +343,7 @@ def label_docx(path, out):
 
 
 def convert_docx(path, tmp):
+    use("docx")
     copy = tmp / "labelled.docx"
     try:
         label_docx(path, copy)
@@ -382,6 +386,7 @@ def convert_word(path, tmp, converter, fallback=None, portable=None):
         return convert_docx(convert_libreoffice(path, tmp, "docx"), tmp)
     if converter is None:
         return portable()
+    use("textutil")
     html = run(["textutil", "-convert", "html", "-stdout", str(path)])
     if b"line-through" in html.stdout:
         docx = tmp / f"{path.stem}.docx"

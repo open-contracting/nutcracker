@@ -4,6 +4,13 @@ Changelog
 0.0.7 (Unreleased)
 ------------------
 
+Changed
+~~~~~~~
+
+-  Cached conversions record the steps that each file, or archive member, went through (like pandoc, LibreOffice, ``textutil``, the PDF library or Tesseract), with the versions of Nutcracker's step and of its tool, instead of having the tools' versions in their key. So a new version of a tool, or a change to one of Nutcracker's steps, converts again only the files that went through it, including only those members of an archive, instead of every archive. A fallback, like LibreOffice for an .xls file that xlrd can't read, is recorded as a step. The key has the files' names and contents and the options (OCR, the PDF library and the office converter). ``OUTPUT_VERSION`` (4) now versions the cache's layout, and ``STEPS`` versions each step.
+-  Conversions cached by 0.0.6 or earlier (``OUTPUT_VERSION`` 3) are moved to the new layout when their files are converted, without converting them again. Their errors are converted again, once, as an error's member isn't recorded: for example, an archive's members that failed with 0.0.6 because of the fixes below.
+-  Once a file's queued pages are OCR'd, only the archive's members with those pages are converted again, not its other members.
+
 Fixed
 ~~~~~
 
