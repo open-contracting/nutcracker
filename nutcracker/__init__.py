@@ -380,6 +380,14 @@ def spellings(path):
     return sorted({str(path).replace("\\", "\\\\"), str(path)}, key=len, reverse=True)
 
 
+def read_json(path):
+    """Return a JSON file's data, or ``None`` if it doesn't exist, as another process can delete it at any time."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+
+
 def write_atomic(path, text):
     """Write a file via a temporary file, so that parallel processes writing the same file don't interleave."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -466,7 +474,7 @@ class Converter:
             return data
         # An archive's members whose items or errors are still valid aren't converted again.
         reusable = {}
-        for earlier in (record, pending and pending.exists() and json.loads(pending.read_text(encoding="utf-8"))):
+        for earlier in (record, pending and read_json(pending)):
             if earlier:
                 reusable |= self._reusable(earlier)
         queued = len(self.ocr_queue)
@@ -497,9 +505,9 @@ class Converter:
 
     def _requeue(self, pending):
         """Return a pending conversion and queue its missing pages, or ``None`` if none is left or a copy is gone."""
-        if not pending.exists():
+        record = read_json(pending)
+        if record is None:
             return None
-        record = json.loads(pending.read_text(encoding="utf-8"))
         queue = []
         for name, indexes in record["queue"]:
             file = self.ocr_queue_dir / name
@@ -713,12 +721,12 @@ class Converter:
 
     def _read_cache(self, cache, paths, names, digests):
         """Return a conversion's cache record, moving it from where output version 3 cached it, or ``None``."""
-        if cache.exists():
-            return json.loads(cache.read_text(encoding="utf-8"))
+        if (record := read_json(cache)) is not None:
+            return record
         legacy = self._legacy_cache_path(paths, names, digests)
-        if not legacy.exists():
-            return None
-        data = json.loads(legacy.read_text(encoding="utf-8"))
+        if (data := read_json(legacy)) is None:
+            # Another process can have moved it since.
+            return read_json(cache)
         converter = word.office_converter(self.office_converter)
         name = names.get(paths[0], paths[0].name)
         items = []
@@ -731,7 +739,7 @@ class Converter:
         errors = [{"member": None, "steps": {"version 3": None}} for _ in data["errors"]]
         record = {"data": data, "items": items, "errors": errors}
         write_atomic(cache, json.dumps(record, ensure_ascii=False))
-        legacy.unlink()
+        legacy.unlink(missing_ok=True)
         return record
 
     def _legacy_cache_path(self, paths, names, digests):

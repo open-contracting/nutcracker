@@ -1,6 +1,14 @@
 Changelog
 =========
 
+0.0.9 (Unreleased)
+------------------
+
+Fixed
+~~~~~
+
+-  Processes that share a cache directory and convert the same file at once don't fail with ``FileNotFoundError``, if one moves a conversion cached by 0.0.6 or earlier, or removes a pending conversion, while another reads it.
+
 0.0.8 (2026-12-03)
 ------------------
 

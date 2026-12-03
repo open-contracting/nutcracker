@@ -1,7 +1,7 @@
 import json
 import subprocess
 import zipfile
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 
 import openpyxl
 import PIL.Image
@@ -608,6 +608,30 @@ def test_cache_version_3(tmp_path, stepping):
     assert converter.convert(tmp_path / "a.zip")["errors"][0].startswith("b.xml: ParseError: no element found")
     assert converted == [".xml"]
     assert not any(path.exists() for path in legacy.values())
+
+
+def test_cache_version_3_moved_by_another_process(tmp_path, monkeypatch, stepping):
+    _, converted = stepping
+    path = tmp_path / "c.txt"
+    path.write_text("Text")
+    converter, other = Converter(cache_dir=tmp_path / "cache"), Converter(cache_dir=tmp_path / "cache")
+    legacy = converter._legacy_cache_path([path], {}, {})  # noqa: SLF001
+    legacy.parent.mkdir(parents=True)
+    single = {"items": [{"member": None, "pages": ["Cached"], "flags": [""]}], "errors": [], "skipped": []}
+    legacy.write_text(json.dumps(single))
+    read_text = Path.read_text
+
+    def race(file, *args, **kwargs):
+        # The other process moves the record just before this one reads it.
+        if file == legacy:
+            monkeypatch.setattr(Path, "read_text", read_text)
+            assert other.convert(path) == single
+        return read_text(file, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", race)
+
+    assert converter.convert(path) == single
+    assert converted == []
 
 
 def test_cache_version_3_changed_step(tmp_path):
