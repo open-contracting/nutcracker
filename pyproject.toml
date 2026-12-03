@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opencontracting-nutcracker"
-version = "0.0.6"
+version = "0.0.7"
 authors = [{name = "Open Contracting Partnership", email = "data@open-contracting.org"}]
 description = "Convert tender documents, including archives and scans, to text"
 readme = "README.rst"
