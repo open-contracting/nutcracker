@@ -221,10 +221,14 @@ def sniff(path):
 
 def first_line(args):
     """Return the first non-empty line of a command's output, or ``None`` if the command isn't installed."""
+    # A missing tool's version doesn't stop a conversion being cached.
+    token = UNAVAILABLE.set(False)
     try:
         result = run(args, timeout=60)
     except ConversionError:
         return None
+    finally:
+        UNAVAILABLE.reset(token)
     return next((line.strip() for line in result.stdout.decode("utf-8", "replace").splitlines() if line.strip()), None)
 
 
