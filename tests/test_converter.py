@@ -1,10 +1,14 @@
 import json
+import subprocess
 import zipfile
 from pathlib import PureWindowsPath
 
 import openpyxl
 import PIL.Image
 import pytest
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
+from openpyxl.styles import Font
 
 import nutcracker
 from nutcracker import Converter, pdf_pdfium, render, sheet_text, sniff, spellings
@@ -117,9 +121,51 @@ def test_xlsx(tmp_path):
     }
 
 
+def struck_xlsx(path):
+    wb = openpyxl.Workbook()
+    wb.active.title = "First"
+    wb.active.append(["Pozycja", 10, 20, "Opis", "  "])
+    wb.active["B1"].font = Font(strike=True)
+    wb.active["E1"].font = Font(strike=True)
+    wb.active["D1"] = CellRichText(
+        "Kept ", TextBlock(InlineFont(strike=True), "struck "), TextBlock(InlineFont(strike=True), "text"), " kept"
+    )
+    wb.save(path)
+
+
+def test_xlsx_strikethrough(tmp_path):
+    path = tmp_path / "a.xlsx"
+    struck_xlsx(path)
+
+    data = Converter().convert(path)
+
+    # openpyxl writes rich text as inline strings, which openpyxl's read-only mode reads as plain text.
+    assert data["items"][0]["pages"] == ["## Sheet: First\nPozycja\t[skreślono: 10]\t20\tKept struck text kept"]
+
+
+@requires_libreoffice
+@pytest.mark.parametrize(("suffix", "numbers"), [("xlsx", ("10", "20")), ("xls", ("10.0", "20.0"))])
+def test_spreadsheet_strikethrough_runs(tmp_path, suffix, numbers):
+    source = tmp_path / "source" / "a.xlsx"
+    source.parent.mkdir()
+    struck_xlsx(source)
+    # LibreOffice writes rich text as shared strings in .xlsx files, like Excel.
+    subprocess.run(
+        ["soffice", "--headless", "--convert-to", suffix, "--outdir", str(tmp_path), str(source)],
+        check=True,
+        capture_output=True,
+    )
+
+    data = Converter().convert(tmp_path / f"a.{suffix}")
+
+    assert data["items"][0]["pages"] == [
+        f"## Sheet: First\nPozycja\t[skreślono: {numbers[0]}]\t{numbers[1]}\tKept [skreślono: struck text] kept"
+    ]
+
+
 @requires_libreoffice
 def test_xls_unreadable_by_xlrd(tmp_path, monkeypatch):
-    def fail(path):
+    def fail(path, **kwargs):
         raise AssertionError
 
     path = tmp_path / "a.xlsx"

@@ -176,7 +176,7 @@ Word (.docx, .docm)
 Word (.doc), RTF, OpenDocument text (.odt)
   Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first. If LibreOffice doesn't finish in 10 minutes (it loops forever on some files), converted by ``textutil`` if installed, unless ``office_converter="libreoffice"``. The same applies to .ods files.
 Spreadsheets (.xlsx, .xlsm, .xls, .ods)
-  One page per sheet, with tab-separated cells. Runs of identical rows are collapsed, and sheets are truncated after 5,000 rows.
+  One page per sheet, with tab-separated cells. Struck-through cells, and struck-through text within cells, are wrapped in ``[skreślono: …]``, except text within an .xlsx cell stored as an inline string, as openpyxl writes it (Excel doesn't). Runs of identical rows are collapsed, and sheets are truncated after 5,000 rows.
 XML
   The text content, joined by spaces.
 Text

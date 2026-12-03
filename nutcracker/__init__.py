@@ -14,6 +14,7 @@ from pathlib import Path
 
 import openpyxl
 import xlrd
+from openpyxl.cell.rich_text import CellRichText, TextBlock
 
 from nutcracker import archive, pdf, word
 from nutcracker.exceptions import ConversionError, TimeoutConversionError
@@ -46,8 +47,8 @@ STEPS = {
     "textutil": 1,
     "office converter": 1,
     "sheet": 1,
-    "openpyxl": 1,
-    "xlrd": 1,
+    "openpyxl": 2,
+    "xlrd": 2,
     "xml": 1,
     "text": 1,
 }
@@ -101,24 +102,79 @@ def sheet_text(name, rows):
     return "\n".join(lines)
 
 
+def struck_text(segments):
+    """Return the text of ``(text, struck)`` segments, with each run of struck text wrapped in "[skreślono: …]"."""
+    parts = []
+    run = []
+    for text, struck in [*segments, ("", False)]:
+        if struck:
+            run.append(text)
+            continue
+        if run:
+            joined = "".join(run)
+            stripped = joined.strip()
+            if stripped:
+                start = joined.index(stripped)
+                joined = f"{joined[:start]}[skreślono: {stripped}]{joined[start + len(stripped) :]}"
+            parts.append(joined)
+            run = []
+        parts.append(text)
+    return "".join(parts)
+
+
+def xlsx_cell_text(cell):
+    """Return a cell's value as text, with struck-through text marked."""
+    value = getattr(cell, "value", None)
+    if value is None:
+        return ""
+    strike = bool(cell.font.strike)
+    if isinstance(value, CellRichText):
+        # A run without its own font has the cell's font.
+        return struck_text(
+            (block.text, bool(block.font.strike)) if isinstance(block, TextBlock) else (block, strike)
+            for block in value
+        )
+    return struck_text([(str(value), strike)])
+
+
 def convert_xlsx(path):
     use("openpyxl", "sheet")
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    # Read-only mode reads rich text from shared strings (as Excel writes), not inline strings (as openpyxl writes).
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True, rich_text=True)
     try:
-        return [sheet_text(ws.title, ws.iter_rows(values_only=True)) for ws in wb.worksheets], [""] * len(
-            wb.sheetnames
-        )
+        sheets = [
+            sheet_text(ws.title, ([xlsx_cell_text(c) for c in row] for row in ws.iter_rows())) for ws in wb.worksheets
+        ]
+        return sheets, [""] * len(sheets)
     finally:
         wb.close()
+
+
+def xls_cell_text(wb, sh, r, c):
+    """Return a cell's value as text, with struck-through text marked."""
+    value = sh.cell_value(r, c)
+    if value == "":
+        return ""
+    text = str(value)
+    strike = wb.font_list[wb.xf_list[sh.cell_xf_index(r, c)].font_index].struck_out
+    # Each run is (character offset, font index); text before the first run has the cell's font.
+    runs = [(0, None), *sh.rich_text_runlist_map.get((r, c), [])]
+    return struck_text(
+        (text[start:end], strike if font is None else wb.font_list[font].struck_out)
+        for (start, font), (end, _) in zip(runs, [*runs[1:], (len(text), None)], strict=True)
+    )
 
 
 def convert_xls(path, tmp):
     use("xlrd", "sheet")
     try:
-        wb = xlrd.open_workbook(path)
+        wb = xlrd.open_workbook(path, formatting_info=True)
     except Exception:  # noqa: BLE001 # xlrd fails on some files' strings, with assertions; LibreOffice reads them
         return convert_xlsx(word.convert_libreoffice(path, tmp, "xlsx"))
-    sheets = [sheet_text(sh.name, (sh.row_values(i) for i in range(sh.nrows))) for sh in wb.sheets()]
+    sheets = [
+        sheet_text(sh.name, ([xls_cell_text(wb, sh, r, c) for c in range(sh.ncols)] for r in range(sh.nrows)))
+        for sh in wb.sheets()
+    ]
     return sheets, [""] * len(sheets)
 
 
