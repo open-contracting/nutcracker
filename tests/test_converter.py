@@ -610,6 +610,22 @@ def test_cache_version_3(tmp_path, stepping):
     assert not any(path.exists() for path in legacy.values())
 
 
+def test_cache_version_3_changed_step(tmp_path):
+    path = tmp_path / "a.xlsx"
+    wb = openpyxl.Workbook()
+    wb.active.title = "First"
+    wb.active.append(["x"])
+    wb.save(path)
+    converter = Converter(cache_dir=tmp_path / "cache")
+    legacy = converter._legacy_cache_path([path], {}, {})  # noqa: SLF001
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text(json.dumps({"items": [{"member": None, "pages": ["Cached"], "flags": [""]}], "errors": []}))
+
+    # A step whose version is over 1 changed its output since output version 3, so the file is converted again.
+    assert converter.convert(path)["items"][0]["pages"] == ["## Sheet: First\nx"]
+    assert not legacy.exists()
+
+
 def test_cache_without_unavailable_tool(tmp_path, monkeypatch):
     monkeypatch.setattr(nutcracker.word, "which", lambda *_: None)
     path = tmp_path / "a.doc"

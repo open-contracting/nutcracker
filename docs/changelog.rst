@@ -1,6 +1,14 @@
 Changelog
 =========
 
+0.0.8 (Unreleased)
+------------------
+
+Fixed
+~~~~~
+
+-  Conversions cached by 0.0.6 or earlier, and moved to the new layout by 0.0.7, are converted again if they're of Word files (.docx, and .doc, .rtf and .odt converted with LibreOffice) or spreadsheets, whose output changed in 0.0.7. 0.0.7 recorded them with its own versions of the steps, instead of the versions that converted them. Conversions cached by 0.0.7 of such files are also converted again, once.
+
 0.0.7 (2026-12-02)
 ------------------
 

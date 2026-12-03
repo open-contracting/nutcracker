@@ -42,13 +42,13 @@ STEPS = {
     "pdf": 1,
     "ocr": 1,
     "pandoc": 1,
-    "docx": 2,
+    "docx": 3,
     "libreoffice": 1,
     "textutil": 1,
     "office converter": 1,
     "sheet": 1,
-    "openpyxl": 2,
-    "xlrd": 2,
+    "openpyxl": 3,
+    "xlrd": 3,
     "xml": 1,
     "text": 1,
 }
@@ -725,7 +725,8 @@ class Converter:
         for item in data["items"]:
             suffix = Path(item["member"]).suffix.lower() if item["member"] else sniff(paths[0]) or Path(name).suffix
             steps = format_steps(suffix.lower(), self.ocr, converter)
-            items.append({step: self._step(step) for step in sorted(steps)})
+            # Output version 3 is each step's version 1, so steps changed since are converted again.
+            items.append({step: [1, self._step(step)[1]] for step in sorted(steps)})
         # An error's member and steps aren't known, so it's converted again.
         errors = [{"member": None, "steps": {"version 3": None}} for _ in data["errors"]]
         record = {"data": data, "items": items, "errors": errors}
