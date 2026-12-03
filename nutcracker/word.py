@@ -256,6 +256,9 @@ def label_lists(root, nums, styles, defaults):
             for level in starts:
                 for deeper in [i for i in count if i >= level]:
                     del count[deeper]
+        # Word counts skipped parent levels at their start values, so their next item increments.
+        for shallower in range(ilvl):
+            count.setdefault(shallower, (levels.get(shallower) or read_level(ET.Element("lvl")))["start"])
         level = levels.get(ilvl) or read_level(ET.Element("lvl"))
         count[ilvl] = count[ilvl] + 1 if ilvl in count else level["start"]
         for deeper in [i for i in count if i > ilvl]:

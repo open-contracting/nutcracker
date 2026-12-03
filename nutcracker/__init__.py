@@ -42,7 +42,7 @@ STEPS = {
     "pdf": 1,
     "ocr": 1,
     "pandoc": 1,
-    "docx": 3,
+    "docx": 4,
     "libreoffice": 1,
     "textutil": 1,
     "office converter": 1,

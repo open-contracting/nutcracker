@@ -71,6 +71,28 @@ def test_docx_lists(tmp_path):
 
 
 @requires_pandoc
+def test_docx_list_starting_below_level_0(tmp_path):
+    path = tmp_path / "lists.docx"
+    levels = "".join(
+        f'<w:lvl w:ilvl="{i}"><w:start w:val="1"/><w:numFmt w:val="decimal"/>'
+        f'<w:lvlText w:val="{".".join(f"%{j + 1}" for j in range(i + 1))}{"." if i == 0 else ""}"/></w:lvl>'
+        for i in range(3)
+    )
+    numbering = "".join(f'<w:abstractNum w:abstractNumId="{i}">{levels}</w:abstractNum>' for i in range(2))
+    numbering += "".join(f'<w:num w:numId="{i + 1}"><w:abstractNumId w:val="{i}"/></w:num>' for i in range(2))
+    body = "".join(
+        f'<w:p><w:pPr><w:numPr><w:ilvl w:val="{ilvl}"/><w:numId w:val="{num_id}"/></w:numPr></w:pPr>'
+        f"<w:r><w:t>{text}</w:t></w:r></w:p>"
+        for text, num_id, ilvl in [("A", 1, 0), ("B", 1, 1), ("C", 2, 2), ("D", 2, 1), ("E", 2, 2), ("F", 2, 0)]
+    )
+    write_docx(path, body, numbering=numbering)
+
+    data = Converter().convert(path)
+
+    assert data["items"][0]["pages"][0].split("\n\n") == ["1. A", "1.1 B", "1.1.1 C", "1.2 D", "1.2.1 E", "2. F\n"]
+
+
+@requires_pandoc
 def test_docx_strikethrough(tmp_path):
     path = tmp_path / "strike.docx"
     write_docx(
