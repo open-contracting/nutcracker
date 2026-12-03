@@ -174,7 +174,7 @@ Images
 Word (.docx, .docm)
   Converted by pandoc, after list numbers are made literal (as Word displays them), tracked changes are marked (see below), and struck-through text is wrapped in ``[skreślono: …]``.
 Word (.doc), RTF, OpenDocument text (.odt)
-  Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first. If LibreOffice doesn't finish in 10 minutes (it loops forever on some files), converted by ``textutil`` if installed, unless ``office_converter="libreoffice"``. The same applies to .ods files.
+  Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first. If LibreOffice doesn't finish in 10 minutes (it loops forever on some files), converted by ``textutil`` if installed, unless ``office_converter="libreoffice"``. The same applies to .ods files. Tracked changes are marked only if LibreOffice converts the file, and a .doc file's moves (at least, in a .doc that LibreOffice writes) are marked as deletions and insertions. ``textutil`` accepts tracked changes, except in an .rtf file, whose deleted text it keeps, unmarked.
 Spreadsheets (.xlsx, .xlsm, .xls, .ods)
   One page per sheet, with tab-separated cells. Struck-through cells, and struck-through text within cells, are wrapped in ``[skreślono: …]``, except text within an .xlsx cell stored as an inline string, as openpyxl writes it (Excel doesn't). Runs of identical rows are collapsed, and sheets are truncated after 5,000 rows.
 XML
