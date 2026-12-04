@@ -13,6 +13,7 @@ Fixed
 ~~~~~
 
 -  A Word list whose first item is below the top level counts the skipped parent levels at their start values, as Word does, so the list's next item at a parent level is numbered after them instead of restarting. Cached conversions of .docx files, and of .doc, .rtf and .odt files converted with LibreOffice, are converted again.
+-  The wheel no longer installs a top-level ``docs`` package of the documentation's files.
 -  Processes that share a cache directory and convert the same file at once don't fail with ``FileNotFoundError``, if one moves a conversion cached by 0.0.6 or earlier, or removes a pending conversion, while another reads it.
 
 0.0.8 (2026-12-03)

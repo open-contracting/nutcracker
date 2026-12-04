@@ -44,10 +44,7 @@ nutcracker = "nutcracker.__main__:main"
 nutcracker = ["*.lua"]
 
 [tool.setuptools.packages.find]
-exclude = [
-    "tests",
-    "tests.*",
-]
+include = ["nutcracker"]
 
 [tool.ruff]
 line-length = 119
