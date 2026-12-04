@@ -4,6 +4,11 @@ Changelog
 0.0.9 (Unreleased)
 ------------------
 
+Changed
+~~~~~~~
+
+-  Tables in files converted by pandoc (.docx, .docm, .pptx, .html, and .doc, .rtf and .odt unless converted by ``textutil``) are written as HTML, with each cell's text as plain text, instead of as grid tables. A grid table's lines are as wide as its widest cell's longest paragraph, so a table with long paragraphs had lines thousands of characters wide, mostly spaces. Over 1,349 .docx tender documents, the text of those with tables is 71% shorter. In tests of looking up cells, rows and columns, Claude Sonnet answered as well, and Claude Haiku as well or better, with 13% fewer tokens. Cached conversions of these files are converted again.
+
 Fixed
 ~~~~~
 

@@ -271,3 +271,65 @@ def test_libreoffice_timeout_cached(tmp_path, libreoffice_timeout):
     assert data["errors"] == ["plain.rtf: TimeoutConversionError: soffice didn't finish in 600 s"]
     assert converter.convert(path) == data
     assert libreoffice_timeout == [".rtf"]
+
+
+@requires_pandoc
+def test_pandoc_tables_html(tmp_path):
+    path = tmp_path / "tables.md"
+    path.write_text(
+        """Before.[^1]
+
++-------+---------------------+
+| Name  | Value               |
++=======+=====================+
+| A & B | x < y\\              |
+|       | next, H~2~O         |
++-------+---------------------+
+| Merged across               |
++-------+---------------------+
+| C     | One.                |
+|       | Same paragraph.     |
+|       |                     |
+|       | After.[^2]          |
++-------+---------------------+
+
+[^1]: First.
+[^2]: Second.
+"""
+    )
+
+    pages, _ = word.convert_pandoc(path, "markdown")
+
+    assert pages == [
+        """Before.[1]
+
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A & B</td>
+<td>x < y
+next, H₂O</td>
+</tr>
+<tr>
+<td colspan="2">Merged across</td>
+</tr>
+<tr>
+<td>C</td>
+<td>One. Same paragraph.
+
+After.[2]</td>
+</tr>
+</tbody>
+</table>
+
+[1] First.
+
+[2] Second.
+"""
+    ]

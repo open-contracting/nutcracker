@@ -40,6 +40,9 @@ test = [
 [project.scripts]
 nutcracker = "nutcracker.__main__:main"
 
+[tool.setuptools.package-data]
+nutcracker = ["*.lua"]
+
 [tool.setuptools.packages.find]
 exclude = [
     "tests",

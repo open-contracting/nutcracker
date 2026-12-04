@@ -41,7 +41,7 @@ OUTPUT_VERSION = 4
 STEPS = {
     "pdf": 1,
     "ocr": 1,
-    "pandoc": 1,
+    "pandoc": 2,
     "docx": 4,
     "libreoffice": 1,
     "textutil": 1,

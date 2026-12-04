@@ -6,6 +6,7 @@ import posixpath
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
 from nutcracker.exceptions import ConversionError, TimeoutConversionError
 from nutcracker.util import run, unavailable, use, which
@@ -14,14 +15,16 @@ W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
 XML = "http://www.w3.org/XML/1998/namespace"
 
+TABLES = str(Path(__file__).with_name("tables.lua"))
+
 ROMAN = [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc")]
 ROMAN += [(50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")]
 
 
 def convert_pandoc(path, fmt):
     use("pandoc")
-    # Grid tables, as models read cells by their alignment: https://github.com/open-contracting/nutcracker/issues/10
-    result = run(["pandoc", "-f", fmt, "-t", "plain", "--wrap=none", "--eol=lf", str(path)])
+    # Tables as HTML, not grid tables, whose lines can be thousands of characters wide.
+    result = run(["pandoc", "-f", fmt, "-t", "plain", "--wrap=none", "--eol=lf", "--lua-filter", TABLES, str(path)])
     if result.returncode:
         raise ConversionError(result.stderr.decode("utf-8", "replace")[:200])
     return [result.stdout.decode("utf-8", "replace")], [""]

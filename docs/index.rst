@@ -42,7 +42,7 @@ Nutcracker calls these command-line tools, if installed:
    * - ``textutil`` (macOS)
      - .doc, .rtf, .odt, .ods, without LibreOffice
 
-Without LibreOffice or ``textutil``, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. ``textutil``'s text differs from LibreOffice's: it has Word's field codes (like ``PAGE \* MERGEFORMAT``) and page headers, and tab-separated tables instead of pandoc's grid tables. Install LibreOffice on macOS, too, for the same text on every platform. To keep using ``textutil`` where LibreOffice is installed, set ``office_converter="textutil"`` (``--office-converter textutil`` on the command line).
+Without LibreOffice or ``textutil``, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. ``textutil``'s text differs from LibreOffice's: it has Word's field codes (like ``PAGE \* MERGEFORMAT``) and page headers, and tab-separated tables instead of HTML tables. Install LibreOffice on macOS, too, for the same text on every platform. To keep using ``textutil`` where LibreOffice is installed, set ``office_converter="textutil"`` (``--office-converter textutil`` on the command line).
 
 Installing the tools
 ~~~~~~~~~~~~~~~~~~~~
@@ -172,7 +172,7 @@ PDF
 Images
   OCR'd like PDF pages.
 Word (.docx, .docm)
-  Converted by pandoc, after list numbers are made literal (as Word displays them), tracked changes are marked (see below), and struck-through text is wrapped in ``[skreślono: …]``.
+  Converted by pandoc, after list numbers are made literal (as Word displays them), tracked changes are marked (see below), and struck-through text is wrapped in ``[skreślono: …]``. Tables are written as HTML, with each cell's text as plain text, like the rest of the document. Footnotes are numbered in order and written at the end, including those in tables. The same applies to .pptx and .html files.
 Word (.doc), RTF, OpenDocument text (.odt)
   Converted to .docx by LibreOffice, then as .docx. Without LibreOffice, converted by ``textutil``, unless it has struck-through text, in which case ``textutil`` converts it to .docx first. If LibreOffice doesn't finish in 10 minutes (it loops forever on some files), converted by ``textutil`` if installed, unless ``office_converter="libreoffice"``. The same applies to .ods files. Tracked changes are marked only if LibreOffice converts the file, and a .doc file's moves (at least, in a .doc that LibreOffice writes) are marked as deletions and insertions. ``textutil`` accepts tracked changes, except in an .rtf file, whose deleted text it keeps, unmarked.
 Spreadsheets (.xlsx, .xlsm, .xls, .ods)
