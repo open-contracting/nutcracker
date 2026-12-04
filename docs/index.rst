@@ -42,7 +42,7 @@ Nutcracker calls these command-line tools, if installed:
    * - ``textutil`` (macOS)
      - .doc, .rtf, .odt, .ods, without LibreOffice
 
-Without LibreOffice or ``textutil``, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. ``textutil``'s text differs from LibreOffice's: it has Word's field codes (like ``PAGE \* MERGEFORMAT``) and page headers, and tab-separated tables instead of HTML tables. Install LibreOffice on macOS, too, for the same text on every platform. To keep using ``textutil`` where LibreOffice is installed, set ``office_converter="textutil"`` (``--office-converter textutil`` on the command line).
+Without LibreOffice or ``textutil``, .rtf and .odt files are converted with pandoc, and .doc and .ods files fail to convert. ``textutil``'s text differs from LibreOffice's: it has Word's field codes (like ``PAGE \* MERGEFORMAT``) and page headers, and tab-separated tables instead of HTML tables. For .ods files, it writes each cell on its own line, as displayed (like ``1,234.56 zł`` and ``23.5%``), instead of a sheet's rows as tab-separated values (like ``1234.56`` and ``0.235``).Install LibreOffice on macOS, too, for the same text on every platform. To keep using ``textutil`` where LibreOffice is installed, set ``office_converter="textutil"`` (``--office-converter textutil`` on the command line).
 
 Installing the tools
 ~~~~~~~~~~~~~~~~~~~~
