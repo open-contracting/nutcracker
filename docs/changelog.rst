@@ -7,12 +7,13 @@ Changelog
 Changed
 ~~~~~~~
 
--  Tables in files converted by pandoc (.docx, .docm, .pptx, .html, and .doc, .rtf and .odt unless converted by ``textutil``) are written as HTML, with each cell's text as plain text, instead of as grid tables. A grid table's lines are as wide as its widest cell's longest paragraph, so a table with long paragraphs had lines thousands of characters wide, mostly spaces. Over 1,349 .docx tender documents, the text of those with tables is 71% shorter. In tests of looking up cells, rows and columns, Claude Sonnet answered as well, and Claude Haiku as well or better, with 13% fewer tokens. Cached conversions of these files are converted again.
+-  Tables in files converted by pandoc (.docx, .docm, .pptx, .html, and .doc, .rtf and .odt unless converted by ``textutil``) are written as HTML, with each cell's text as plain text, instead of as grid tables. A grid table's lines are as wide as its widest cell's longest paragraph, so a table with long paragraphs had lines thousands of characters wide, mostly spaces. In a sample corpus, the text of documents with tables was 71% shorter. In tests of looking up cells, rows and columns in a sample of those documents, Claude Sonnet answered as well, and Claude Haiku as well or better, with 13% fewer tokens.
+-  Conversions cached by earlier versions of files converted by pandoc, including through LibreOffice, are converted again, as their output changed (see above and below).
 
 Fixed
 ~~~~~
 
--  A Word list whose first item is below the top level counts the skipped parent levels at their start values, as Word does, so the list's next item at a parent level is numbered after them instead of restarting. Cached conversions of .docx files, and of .doc, .rtf and .odt files converted with LibreOffice, are converted again.
+-  A Word list whose first item is below the top level counts the skipped parent levels at their start values, as Word does, so the list's next item at a parent level is numbered after them instead of restarting.
 -  The wheel no longer installs a top-level ``docs`` package of the documentation's files.
 -  Processes that share a cache directory and convert the same file at once don't fail with ``FileNotFoundError``, if one moves a conversion cached by 0.0.6 or earlier, or removes a pending conversion, while another reads it.
 
