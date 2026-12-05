@@ -1,6 +1,14 @@
 Changelog
 =========
 
+0.0.10 (Unreleased)
+-------------------
+
+Fixed
+~~~~~
+
+-  A page to OCR fails with ``UnavailableError``, which says which of Tesseract's models are missing, if Tesseract lacks the Polish or orientation model, instead of with a ``FileNotFoundError`` about a temporary file (or, with ``ocr_dir``, about the model).
+
 0.0.9 (2026-12-03)
 ------------------
 

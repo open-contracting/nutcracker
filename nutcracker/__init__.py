@@ -675,6 +675,7 @@ class Converter:
         if not indexes:
             return {}
         use("ocr")
+        pdf.require_models()
         if self.ocr_dir is None:
             return {i: pdf.ocr_page(doc[i], tmp) for i in indexes}
         digest = file_digest(path)

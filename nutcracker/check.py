@@ -14,7 +14,7 @@ def ocr_problem():
         folder = pdf.tessdata()
     except (ConversionError, TypeError):
         return f"Tesseract doesn't run, {effect}"
-    if missing := [lang for lang in pdf.MODELS if not (folder / f"{lang}.traineddata").is_file()]:
+    if missing := pdf.missing_models(folder):
         names = " and ".join(f"{lang}.traineddata" for lang in missing)
         copy = "".join(f", copy {lang}.traineddata there from {folder}" for lang in pdf.MODELS if lang not in missing)
         return (

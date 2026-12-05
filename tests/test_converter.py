@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import zipfile
 from pathlib import Path, PureWindowsPath
@@ -829,3 +830,20 @@ def test_ocr_queue_links_files_and_copies_members(tmp_path):
     assert linked.resolve() == other.resolve()
     assert not copied.is_symlink()
     assert copied.read_bytes() == path.read_bytes()
+
+
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract is not installed")
+@pytest.mark.parametrize("ocr_dir", [None, "ocr"])
+def test_ocr_without_models(tmp_path, monkeypatch, ocr_dir):
+    path = tmp_path / "scan.pdf"
+    scanned_pdf(path)
+    models = tmp_path / "tessdata"
+    models.mkdir()
+    monkeypatch.setenv("TESSDATA_PREFIX", str(models))
+
+    converter = Converter(cache_dir=tmp_path / "cache", ocr_dir=ocr_dir and tmp_path / ocr_dir)
+    data = converter.convert(path)
+
+    message = f"Tesseract has no pol or osd model in {models} (see nutcracker --check)"
+    assert data["errors"] == [f"scan.pdf: UnavailableError: {message}"]
+    assert not list((tmp_path / "cache").rglob("*.json"))

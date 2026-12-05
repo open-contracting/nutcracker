@@ -92,6 +92,18 @@ def tessdata():
     return Path(re.search(r'"(.+?)"', run(["tesseract", "--list-langs"]).stdout.decode())[1])
 
 
+def missing_models(folder):
+    """Return the models in MODELS that a Tesseract folder lacks."""
+    return [lang for lang in MODELS if not (folder / f"{lang}.traineddata").is_file()]
+
+
+def require_models():
+    """Raise :class:`~nutcracker.exceptions.UnavailableError` if Tesseract or its models aren't installed."""
+    folder = tessdata()
+    if missing := missing_models(folder):
+        raise unavailable(f"Tesseract has no {' or '.join(missing)} model in {folder} (see nutcracker --check)")
+
+
 @functools.cache
 def ocr_tools(module):
     """
@@ -127,7 +139,9 @@ def tesseract(png, tmp):
     """Return a rendered page's text and its confidence: the sum of the confidences (0-1) of its words."""
     # Variables, not the txt and tsv config files, which a TESSDATA_PREFIX folder might lack.
     outputs = ["-c", "tessedit_create_txt=1", "-c", "tessedit_create_tsv=1"]
-    run(["tesseract", str(png), str(tmp / "ocr"), "-l", "pol", *outputs], timeout=300, env=TESSERACT_ENV)
+    result = run(["tesseract", str(png), str(tmp / "ocr"), "-l", "pol", *outputs], timeout=300, env=TESSERACT_ENV)
+    if result.returncode:
+        raise ConversionError(f"Tesseract: {result.stderr.decode('utf-8', 'replace')[:200]}")
     confidence = 0.0
     for line in (tmp / "ocr.tsv").read_text(encoding="utf-8", errors="replace").splitlines()[1:]:
         fields = line.split("\t")
@@ -153,6 +167,7 @@ def ocr_page(page, tmp):
 
 def ocr_pages(module, path, indexes, tmp):
     """Return ``{page index: OCR text}`` for pages of a PDF or image."""
+    require_models()
     with open_document(module, path) as doc:
         return {i: ocr_page(doc[i], tmp) for i in indexes}
 
