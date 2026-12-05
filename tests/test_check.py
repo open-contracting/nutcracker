@@ -1,4 +1,5 @@
 import json
+import sys
 
 import pytest
 from click.testing import CliRunner
@@ -178,3 +179,16 @@ def test_tesseract_without_polish(installed, tmp_path):
     assert len(result["problems"]) == 1
     assert result["problems"][0].startswith(f"Tesseract has no pol model in {tmp_path}, so PDF pages")
     assert "set TESSDATA_PREFIX to the new folder." in result["problems"][0]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no execute permission")
+def test_command_not_executable(monkeypatch, tmp_path):
+    # A command that the OS refuses to run, like a file without execute permission in PATH, isn't installed.
+    for name in ("7zz", "unar", "unrar"):
+        (tmp_path / name).touch()
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    result = check.check()
+
+    assert result["tools"]["7-zip"] is None
+    assert result["formats"][".7z"] is None

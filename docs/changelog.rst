@@ -7,6 +7,7 @@ Changelog
 Fixed
 ~~~~~
 
+-  A tool that the operating system refuses to run (``PermissionError``) is treated as not installed, instead of stopping the conversion or ``nutcracker --check``. Python raises this error, for example, when a command isn't found and a folder in ``PATH`` isn't readable, as in ChatGPT's sandbox.
 -  A page to OCR fails with ``UnavailableError``, which says which of Tesseract's models are missing, if Tesseract lacks the Polish or orientation model, instead of with a ``FileNotFoundError`` about a temporary file (or, with ``ocr_dir``, about the model).
 
 0.0.9 (2026-12-03)

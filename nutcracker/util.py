@@ -49,6 +49,9 @@ def run(args, timeout=600, *, cache_timeout=False, **kwargs):
         )
     except FileNotFoundError as e:
         raise unavailable(f"{args[0]} is not installed") from e
+    # Raised if the command isn't executable, or isn't found and a folder in PATH isn't readable.
+    except PermissionError as e:
+        raise unavailable(f"{args[0]} can't be run: {e.strerror}") from e
     except subprocess.TimeoutExpired as e:
         message = f"{args[0]} didn't finish in {timeout} s"
         raise (TimeoutConversionError(message) if cache_timeout else unavailable(message)) from e
