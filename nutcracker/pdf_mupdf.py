@@ -86,8 +86,10 @@ class Page:
                     lines.append((item[1].x0, item[1].x1, (item[1].y0 + item[1].y1) / 2))
         lines.extend(
             # Filter by type, as loading each annotation walks the page's list, and drawings can have thousands.
-            (a.rect.x0, a.rect.x1, (a.rect.y0 + a.rect.y1) / 2)
+            (rect.x0, rect.x1, (rect.y0 + rect.y1) / 2)
             for a in self._page.annots(types=[pymupdf.PDF_ANNOT_STRIKE_OUT]) or []
+            # PyMuPDF 2.3 adds `bounds`, and warns if `rect` is used on a strike-out annotation.
+            for rect in [a.bounds if hasattr(a, "bounds") else a.rect]
         )
         return lines
 
